@@ -29,7 +29,7 @@ Grafana | SQL | HTML/CSS (custom panels)
 - Auto refresh every 30 seconds
 
 ## Page 2: Report Viewer
-![Report](report-viewer.png)
+![Report](report-viewer..png)
 
 - Select any date range (a day runs from 08:00 to 08:00)
 - Daily overview with data availability, alarm events, pump starts and run time
