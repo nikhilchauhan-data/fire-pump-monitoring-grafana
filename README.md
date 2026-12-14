@@ -38,7 +38,7 @@ Grafana | SQL | HTML/CSS (custom panels)
 - Download as PDF, Summary CSV, Data CSV or HTML
 
 ## Sample Report
-[Download sample report (PDF)](SAMPLE_REPORT (2).pdf)
+[Download sample report (PDF)](SAMPLE_REPORT.pdf)
 
 ## Note
 Client details are removed and all data shown is demo data.
