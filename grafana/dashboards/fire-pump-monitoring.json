@@ -1,0 +1,789 @@
+{
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": false,
+      "keepTime": false,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Report",
+      "tooltip": "",
+      "type": "link",
+      "url": "/d/fire-pump-report_2/fire-pump-report-2-0?orgId=1&from=now-7d&to=now&timezone=browser&var-client=Client%20Name&var-site=Fire%20Pump%20Station&var-bucket=6h"
+    }
+  ],
+  "panels": [
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "fire-pump-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 26,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "id": 1,
+      "options": {
+        "SVGBaseFix": true,
+        "add100Percentage": true,
+        "calcsMutation": "standard",
+        "centerAlignContent": false,
+        "codeData": "{\n  \"water\": {\n    \"capacity\": 480,\n    \"unit\": \"KL\",\n    \"sensorMax\": 500\n  },\n  \"diesel\": {\n    \"capacity\": 180,\n    \"unit\": \"L\",\n    \"sensorMax\": 200\n  },\n  \"pressureMax\": 10,\n  \"batteryMax\": 13,\n  \"staleAfterSec\": 120,\n  \"states\": {\n    \"critical\": {\n      \"label\": \"CRITICAL\",\n      \"color\": \"#dc2626\",\n      \"text\": \"#b91c1c\",\n      \"bg\": \"#fef2f2\",\n      \"alert\": \"critical\"\n    },\n    \"low\": {\n      \"label\": \"LOW\",\n      \"color\": \"#eab308\",\n      \"text\": \"#a16207\",\n      \"bg\": \"#fefce8\",\n      \"alert\": \"warning\"\n    },\n    \"normal\": {\n      \"label\": \"NORMAL\",\n      \"color\": \"#16a34a\",\n      \"text\": \"#15803d\",\n      \"bg\": \"#f0fdf4\",\n      \"alert\": null\n    },\n    \"acceptable\": {\n      \"label\": \"ACCEPTABLE\",\n      \"color\": \"#0ea5e9\",\n      \"text\": \"#0369a1\",\n      \"bg\": \"#f0f9ff\",\n      \"alert\": null\n    },\n    \"high\": {\n      \"label\": \"HIGH\",\n      \"color\": \"#ea580c\",\n      \"text\": \"#c2410c\",\n      \"bg\": \"#fff7ed\",\n      \"alert\": \"warning\"\n    },\n    \"overflow\": {\n      \"label\": \"OVERFLOW\",\n      \"color\": \"#7c3aed\",\n      \"text\": \"#6d28d9\",\n      \"bg\": \"#f5f3ff\",\n      \"alert\": \"warning\"\n    },\n    \"full\": {\n      \"label\": \"FULL\",\n      \"color\": \"#16a34a\",\n      \"text\": \"#15803d\",\n      \"bg\": \"#f0fdf4\",\n      \"alert\": null\n    },\n    \"nodata\": {\n      \"label\": \"NO DATA\",\n      \"color\": \"#94a3b8\",\n      \"text\": \"#64748b\",\n      \"bg\": \"#f1f5f9\",\n      \"alert\": null\n    }\n  },\n  \"bands\": {\n    \"pressure\": [\n      {\n        \"max\": 3,\n        \"state\": \"critical\"\n      },\n      {\n        \"max\": 5,\n        \"state\": \"low\"\n      },\n      {\n        \"max\": 7,\n        \"state\": \"normal\"\n      },\n      {\n        \"max\": 8,\n        \"state\": \"acceptable\",\n        \"incl\": true\n      },\n      {\n        \"max\": null,\n        \"state\": \"high\"\n      }\n    ],\n    \"water_pct\": [\n      {\n        \"max\": 80,\n        \"state\": \"low\"\n      },\n      {\n        \"max\": 100,\n        \"state\": \"normal\",\n        \"incl\": true\n      },\n      {\n        \"max\": null,\n        \"state\": \"overflow\"\n      }\n    ],\n    \"diesel_pct\": [\n      {\n        \"max\": 75,\n        \"state\": \"low\"\n      },\n      {\n        \"max\": 100,\n        \"state\": \"normal\",\n        \"incl\": true\n      },\n      {\n        \"max\": null,\n        \"state\": \"overflow\"\n      }\n    ],\n    \"battery\": [\n      {\n        \"max\": 10,\n        \"state\": \"critical\"\n      },\n      {\n        \"max\": 11.5,\n        \"state\": \"low\"\n      },\n      {\n        \"max\": 12.8,\n        \"state\": \"normal\"\n      },\n      {\n        \"max\": null,\n        \"state\": \"full\"\n      }\n    ]\n  },\n  \"pumps\": [\n    {\n      \"key\": \"main_pump1\",\n      \"name\": \"Main Pump 1\",\n      \"type\": \"MAIN · ELECTRIC\"\n    },\n    {\n      \"key\": \"main_pump2\",\n      \"name\": \"Main Pump 2\",\n      \"type\": \"MAIN · DIESEL\"\n    },\n    {\n      \"key\": \"jockey_pump3\",\n      \"name\": \"Jockey Pump J3\",\n      \"type\": \"JOCKEY\"\n    },\n    {\n      \"key\": \"jockey_pump4\",\n      \"name\": \"Jockey Pump J4\",\n      \"type\": \"JOCKEY\"\n    }\n  ]\n}",
+        "css": ".fp-root{position:relative;width:100%;height:100%;overflow-x:hidden;overflow-y:auto;background:linear-gradient(180deg,#f4f7fb 0%,#eaf0f7 100%);font-family:Inter,'Segoe UI',Roboto,Arial,sans-serif;color:#1e293b;border-radius:calc(6 * var(--u,1px));padding:var(--pad,12px);scrollbar-width:thin;scrollbar-color:#cbd5e1 transparent}\n.fp-root,.fp-root *{box-sizing:border-box}\n.fp-root::-webkit-scrollbar{width:calc(8 * var(--u,1px))}\n.fp-root::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:calc(4 * var(--u,1px))}\n.mono{font-family:'DejaVu Sans Mono','Roboto Mono',Consolas,monospace}\n\n/* ---------- layout: everything is fluid ----------\n   JS (onInit) sets on .fp-root :  --u (scale unit)  --cols  --pcols  --prows  --pad  and class bp-lg / bp-md / bp-sm */\n.fp-stage{display:flex;flex-direction:column;gap:calc(12 * var(--u,1px));min-height:100%;width:100%}\n.rowA,.rowB{display:grid;grid-template-columns:repeat(var(--cols,3),minmax(0,1fr));gap:calc(12 * var(--u,1px));grid-auto-rows:calc(330 * var(--u,1px))}\n.pumps{display:grid;grid-template-columns:repeat(var(--pcols,4),minmax(0,1fr));gap:calc(12 * var(--u,1px));grid-auto-rows:calc(212 * var(--u,1px))}\n\n/* LARGE (PC / laptop / TV): fills the panel height, rows stretch */\n.bp-lg .rowA,.bp-lg .rowB{flex:1 0 calc(var(--rowH) * var(--u));grid-auto-rows:minmax(0,1fr)}\n.bp-lg .pumps{flex:.64 0 calc((var(--prows,1) * 212 + (var(--prows,1) - 1) * 12) * var(--u));grid-auto-rows:minmax(0,1fr)}\n.bp-lg .hdr{flex:none}\n\n/* MEDIUM (tablet): 2 cards per row, 3rd card spans the full width */\n.bp-md .rowA>:nth-child(3),.bp-md .rowB>:nth-child(3){grid-column:1/-1}\n\n/* ---------- cards ---------- */\n.card{--c:#cbd5e1;--t:#64748b;--b:#f1f5f9;--g1:#fff;--g2:#fff;background:linear-gradient(180deg,var(--g1) 0%,var(--g2) 100%);border:1px solid #e2e8f0;border-radius:calc(14 * var(--u,1px));box-shadow:0 1px calc(2 * var(--u,1px)) rgba(15,23,42,.04),0 calc(6 * var(--u,1px)) calc(18 * var(--u,1px)) rgba(15,23,42,.06);position:relative;overflow:hidden;padding:calc(16 * var(--u,1px)) calc(16 * var(--u,1px)) calc(14 * var(--u,1px));transition:border-color .4s,box-shadow .4s;display:flex;flex-direction:column;min-width:0;min-height:0}\n.card::before{content:'';position:absolute;left:0;top:0;right:0;height:calc(4 * var(--u,1px));background:var(--c);transition:background .4s}\n.card.alarm-critical{border-color:#fca5a5;animation:pulseRed 1.6s infinite}\n.card.alarm-warning{border-color:var(--c);animation:pulseWarn 2.4s infinite}\n@keyframes pulseRed{50%{box-shadow:0 0 0 calc(3 * var(--u,1px)) rgba(220,38,38,.18),0 calc(8 * var(--u,1px)) calc(26 * var(--u,1px)) rgba(220,38,38,.22)}}\n@keyframes pulseWarn{50%{box-shadow:0 0 0 calc(3 * var(--u,1px)) rgba(234,88,12,.12),0 calc(8 * var(--u,1px)) calc(22 * var(--u,1px)) rgba(234,88,12,.14)}}\n@keyframes blink{50%{opacity:.45}}\n@keyframes spin{to{transform:rotate(360deg)}}\n\n/* card background tints (soft, per card type) - alarms override them below */\n.card.tint-blue{--g1:#ffffff;--g2:#e8f1ff;border-color:#cfe0fb}\n.card.tint-violet{--g1:#ffffff;--g2:#f0ebff;border-color:#ddd3fa}\n.card.tint-green{--g1:#ffffff;--g2:#e7f8ee;border-color:#c6ebd5}\n.card.tint-sky{--g1:#ffffff;--g2:#e3f4fd;border-color:#bfe3f7}\n.card.tint-amber{--g1:#ffffff;--g2:#fff3d6;border-color:#f6dfa4}\n.card.tint-slate{--g1:#ffffff;--g2:#eef2f7}\n.card.hdr{--g1:#ffffff;--g2:#eaf0ff;border-color:#d5dffa}\n.alerts.state-normal{--g2:#e7f8ee}\n.alerts.state-high{--g2:#ffedd9}\n.alerts.state-critical{--g2:#fee2e2}\n.card.alarm-warning{--g1:#ffffff;--g2:var(--b)}\n.card.alarm-critical{--g1:#ffffff;--g2:#fee2e2}\n\n.ctitle{font-size:calc(13 * var(--u,1px));font-weight:700;letter-spacing:calc(1.2 * var(--u,1px));text-transform:uppercase;color:#475569;display:flex;align-items:center;gap:calc(8 * var(--u,1px));white-space:nowrap;min-width:0}\n.dot{width:calc(8 * var(--u,1px));height:calc(8 * var(--u,1px));border-radius:50%;background:var(--c);flex:none;box-shadow:0 0 0 calc(3 * var(--u,1px)) var(--b)}\n.card.alarm-critical .dot{animation:blink 1.2s infinite}\n\n/* ---------- header ---------- */\n.hdr{min-height:calc(74 * var(--u,1px));flex-direction:row;align-items:center;justify-content:space-between;padding:0 calc(18 * var(--u,1px));--c:linear-gradient(90deg,#1d3d8f 0%,#1d3d8f 55%,#e11d2a 100%)}\n.brand{width:calc(48 * var(--u,1px));height:calc(48 * var(--u,1px));border-radius:calc(12 * var(--u,1px));background:linear-gradient(135deg,#fef2f2,#fff);border:1px solid #fecaca;display:flex;align-items:center;justify-content:center;flex:none}\n.brand svg{width:62%;height:62%}\n.title{text-align:center;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}\n.title h1{font-size:calc(28 * var(--u,1px));font-weight:800;letter-spacing:calc(.5 * var(--u,1px));margin:0;color:#1d3d8f;white-space:nowrap}\n.title h1 span{color:#e11d2a}\n.title .sub{font-size:calc(12 * var(--u,1px));color:#64748b;letter-spacing:calc(3 * var(--u,1px));margin-top:calc(2 * var(--u,1px));white-space:nowrap}\n.hstat{display:flex;gap:calc(10 * var(--u,1px));align-items:center}\n.pill{padding:calc(7 * var(--u,1px)) calc(13 * var(--u,1px));border-radius:calc(20 * var(--u,1px));font-size:calc(12 * var(--u,1px));font-weight:700;display:flex;gap:calc(7 * var(--u,1px));align-items:center;white-space:nowrap;color:var(--t);background:var(--b);border:1px solid var(--c)}\n.pill .d{width:calc(8 * var(--u,1px));height:calc(8 * var(--u,1px));border-radius:50%;background:var(--c)}\n.pill.blink{animation:blink 1.4s infinite}\n.clock{font-size:calc(20 * var(--u,1px));color:#0f172a;font-weight:700;display:flex;flex-direction:column;align-items:flex-end;margin-left:calc(4 * var(--u,1px))}\n.clock small{font-size:calc(11 * var(--u,1px));color:#64748b;font-weight:500}\n\n/* header on tablet / phone: wraps, title no longer centred absolutely */\n.bp-md .hdr,.bp-sm .hdr{flex-wrap:wrap;gap:calc(10 * var(--u,1px)) calc(14 * var(--u,1px));padding:calc(12 * var(--u,1px)) calc(18 * var(--u,1px))}\n.bp-md .title,.bp-sm .title{position:static;transform:none;text-align:left;order:1;flex:1;min-width:calc(220 * var(--u,1px))}\n.bp-md .hstat{order:2}\n.bp-sm .brand{display:none}\n.bp-sm .title{text-align:center;flex-basis:100%}\n.bp-sm .title h1{font-size:calc(23 * var(--u,1px))}\n.bp-sm .title .sub{letter-spacing:calc(2 * var(--u,1px));font-size:calc(10.5 * var(--u,1px))}\n.bp-sm .hstat{order:2;flex-wrap:wrap;justify-content:center;width:100%}\n.bp-sm .clock{align-items:center}\n\n/* ---------- status chip ---------- */\n.status{margin-top:calc(10 * var(--u,1px));padding:calc(6 * var(--u,1px)) calc(16 * var(--u,1px));border-radius:calc(8 * var(--u,1px));font-size:calc(12 * var(--u,1px));font-weight:800;letter-spacing:calc(1.4 * var(--u,1px));white-space:nowrap;display:inline-block;color:var(--t);background:var(--b);border:1px solid var(--c);transition:all .4s}\n.card.alarm-critical .status{animation:blink 1.4s infinite}\n\n/* ---------- gauge ---------- */\n.gwrap{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center}\n.gwrap svg{display:block;width:calc(292 * var(--u,1px));max-width:100%;height:auto}\n.needle{transition:transform 1.4s cubic-bezier(.34,1.45,.5,1)}\n.varc{transition:stroke-dasharray 1.4s cubic-bezier(.34,1.2,.5,1),stroke .4s}\n.gval{font-size:calc(42 * var(--u,1px));font-weight:800;color:#0f172a;margin-top:calc(-34 * var(--u,1px));line-height:1.15;position:relative}\n.gval .u{font-size:calc(18 * var(--u,1px));color:#64748b;font-weight:600;margin-left:calc(4 * var(--u,1px))}\n.legend{display:flex;flex-wrap:wrap;justify-content:center;gap:calc(4 * var(--u,1px)) calc(9 * var(--u,1px));font-size:calc(10.5 * var(--u,1px));color:#475569;margin-top:calc(9 * var(--u,1px));font-weight:600}\n.legend span{white-space:nowrap}\n.legend i{display:inline-block;width:calc(9 * var(--u,1px));height:calc(9 * var(--u,1px));border-radius:calc(2 * var(--u,1px));margin-right:calc(3 * var(--u,1px));vertical-align:calc(-1 * var(--u,1px))}\n\n/* ---------- tank ---------- */\n.tank{flex:1;min-height:0;display:flex;gap:calc(16 * var(--u,1px));align-items:center;justify-content:center}\n.tsvg{flex:none}\n.tsvg svg{display:block;height:calc(250 * var(--u,1px));width:auto;max-height:100%}\n.liquid{transition:transform 2s cubic-bezier(.3,1,.4,1)}\n.tinfo{flex:1;min-width:0;max-width:calc(300 * var(--u,1px))}\n.big{font-size:calc(46 * var(--u,1px));font-weight:800;color:#0f172a;line-height:1}\n.big .u{font-size:calc(20 * var(--u,1px));color:#64748b}\n.lbl{font-size:calc(12 * var(--u,1px));color:#64748b;margin-top:calc(4 * var(--u,1px));letter-spacing:1px}\n.bar{height:calc(8 * var(--u,1px));border-radius:calc(5 * var(--u,1px));background:#eef2f7;margin:calc(12 * var(--u,1px)) 0 calc(6 * var(--u,1px));overflow:hidden;position:relative}\n.bar .fill{height:100%;width:0;border-radius:calc(5 * var(--u,1px));transition:width 1.6s ease}\n.kv{display:flex;justify-content:space-between;gap:calc(8 * var(--u,1px));font-size:calc(13 * var(--u,1px));padding:calc(8 * var(--u,1px)) 0;border-bottom:1px dashed #e2e8f0;color:#475569}\n.kv b{color:#0f172a}\n.tstat{margin-top:calc(12 * var(--u,1px))}\n\n/* ---------- pumps ---------- */\n.pump{justify-content:space-between}\n.ptop{display:flex;justify-content:space-between;align-items:flex-start;gap:calc(6 * var(--u,1px))}\n.pname{font-size:calc(15 * var(--u,1px));font-weight:700;color:#0f172a}\n.ptype{font-size:calc(11 * var(--u,1px));color:#64748b;letter-spacing:calc(1.5 * var(--u,1px));margin-top:calc(2 * var(--u,1px))}\n.onb{font-size:calc(12 * var(--u,1px));font-weight:800;padding:calc(5 * var(--u,1px)) calc(12 * var(--u,1px));border-radius:calc(14 * var(--u,1px));white-space:nowrap;transition:all .4s}\n.pump.on{--c:#16a34a;--b:#f0fdf4;--g2:#e3f7ea;border-color:#bfe6cd}\n.pump.on .onb{color:#fff;background:#16a34a;box-shadow:0 0 0 calc(4 * var(--u,1px)) rgba(22,163,74,.15)}\n.pump.off{--c:#cbd5e1;--g2:#f1f4f8}\n.pump.off .onb{color:#64748b;background:#f1f5f9;border:1px solid #e2e8f0}\n.today{font-size:calc(10 * var(--u,1px));color:#94a3b8;letter-spacing:calc(1.5 * var(--u,1px));margin-top:calc(4 * var(--u,1px))}\n.pmid{display:flex;align-items:center;gap:calc(14 * var(--u,1px))}\n.fan{width:calc(64 * var(--u,1px));height:calc(64 * var(--u,1px));flex:none;color:#16a34a;transition:color .4s}\n.pump.off .fan{color:#cbd5e1}\n.fan .blades{transform-origin:calc(37 * var(--u,1px)) calc(37 * var(--u,1px))}\n.pump.on .fan .blades{animation:spin 1.2s linear infinite}\n.pump.on .fan .ring{animation:spin 10s linear infinite reverse;transform-origin:calc(37 * var(--u,1px)) calc(37 * var(--u,1px))}\n.pstats{display:grid;grid-template-columns:1fr 1fr;gap:calc(8 * var(--u,1px));flex:1;min-width:0}\n.ps{background:#f8fafc;border:1px solid #e2e8f0;border-radius:calc(9 * var(--u,1px));padding:calc(8 * var(--u,1px)) calc(10 * var(--u,1px));min-width:0}\n.ps small{font-size:calc(10.5 * var(--u,1px));color:#64748b;letter-spacing:calc(.8 * var(--u,1px));display:block;white-space:nowrap}\n.ps b{font-size:calc(22 * var(--u,1px));color:#0f172a;white-space:nowrap}\n.ps b .u{font-size:calc(12 * var(--u,1px));color:#64748b;font-weight:600}\n.pbar{height:calc(4 * var(--u,1px));border-radius:calc(3 * var(--u,1px));background:#eef2f7;overflow:hidden}\n.pbar div{height:100%;width:0;background:linear-gradient(90deg,#16a34a,#0ea5e9);transition:width 1.4s ease}\n\n/* ---------- alerts (scrolls inside the card) ---------- */\n.acount{margin-left:auto;font-size:calc(11 * var(--u,1px));letter-spacing:1px;color:var(--t)}\n#alertList{margin-top:calc(10 * var(--u,1px));display:flex;flex-direction:column;gap:calc(6 * var(--u,1px));flex:1;min-height:0;overflow-y:auto;padding-right:calc(4 * var(--u,1px));scrollbar-width:thin;scrollbar-color:#cbd5e1 transparent}\n#alertList::-webkit-scrollbar{width:calc(6 * var(--u,1px))}\n#alertList::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:calc(3 * var(--u,1px))}\n.alert{flex:none;border-left:calc(4 * var(--u,1px)) solid var(--c);background:var(--b);border-radius:calc(8 * var(--u,1px));padding:calc(9 * var(--u,1px)) calc(12 * var(--u,1px))}\n.alert h4{font-size:calc(14 * var(--u,1px));color:#0f172a;display:flex;justify-content:space-between;gap:calc(8 * var(--u,1px));margin:0}\n.alert .sev{font-size:calc(11 * var(--u,1px));color:var(--t);font-weight:800;letter-spacing:calc(1.2 * var(--u,1px))}\n.alert.critical .sev{animation:blink 1.2s infinite}\n.alert p{font-size:calc(12 * var(--u,1px));color:#475569;margin:calc(4 * var(--u,1px)) 0 0}\n.allok{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;min-height:calc(80 * var(--u,1px));color:#15803d;gap:calc(8 * var(--u,1px));font-weight:700;letter-spacing:1px;text-align:center}\n\n/* ---------- battery ---------- */\n.batt .bmid{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(6 * var(--u,1px))}\n.batt .bicon{width:calc(190 * var(--u,1px));max-width:80%;height:auto;color:var(--c);transition:color .4s}\n.bfill{transition:width 1.4s ease}\n.bval{font-size:calc(46 * var(--u,1px));font-weight:800;color:#0f172a;line-height:1.1}\n.bval .u{font-size:calc(18 * var(--u,1px));color:#64748b}\n.batt .status{margin-top:calc(4 * var(--u,1px))}\n.batt.alarm-critical .bfill{animation:blink 1.2s infinite}\n.batt.state-full .bfill{animation:charge 2.4s ease-in-out infinite}\n@keyframes charge{50%{opacity:.6}}\n",
+        "dynamicData": false,
+        "dynamicFieldDisplayValues": false,
+        "dynamicHtmlGraphics": false,
+        "dynamicProps": false,
+        "html": "<div class=\"fp-root\">\n<div class=\"fp-stage\">\n\n  <!-- HEADER -->\n  <div class=\"card hdr\">\n    <div class=\"brand\" id=\"brandIcon\"></div>\n    <div class=\"title\">\n      <h1>FIRE PUMP <span>MONITORING</span></h1>\n      <div class=\"sub\">REAL-TIME FIRE PROTECTION SYSTEM</div>\n    </div>\n    <div class=\"hstat\">\n      <div class=\"pill ok\" id=\"pillPumps\"><span class=\"d\"></span><span class=\"t\">-- PUMPS ON</span></div>\n      <div class=\"pill ok\" id=\"pillAlerts\"><span class=\"d\"></span><span class=\"t\">ALL NORMAL</span></div>\n      <div class=\"clock mono\"><span id=\"clockTime\">--:--:--</span><small id=\"clockDate\">--</small></div>\n    </div>\n  </div>\n\n  <!-- ROW A : inlet / outlet pressure + battery -->\n  <div class=\"rowA\">\n    <div class=\"card tint-blue\" id=\"cardInlet\">\n      <div class=\"ctitle\"><span class=\"dot\"></span>Water Inlet Pressure</div>\n      <div class=\"gwrap\" id=\"gInlet\"></div>\n    </div>\n    <div class=\"card tint-violet\" id=\"cardOutlet\">\n      <div class=\"ctitle\"><span class=\"dot\"></span>Water Outlet Pressure</div>\n      <div class=\"gwrap\" id=\"gOutlet\"></div>\n    </div>\n    <div class=\"card batt tint-green\" id=\"cardBatt\">\n      <div class=\"ctitle\"><span class=\"dot\"></span>Battery Voltage</div>\n      <div class=\"bmid\">\n        <svg class=\"bicon\" viewBox=\"0 0 110 52\">\n          <rect x=\"2\" y=\"2\" width=\"96\" height=\"48\" rx=\"8\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3\"/>\n          <rect x=\"99\" y=\"16\" width=\"8\" height=\"20\" rx=\"2\" fill=\"currentColor\"/>\n          <rect id=\"battFill\" class=\"bfill\" x=\"8\" y=\"8\" width=\"84\" height=\"36\" rx=\"3\" fill=\"currentColor\"/>\n        </svg>\n        <div class=\"bval mono\"><span id=\"battVal\">--</span><span class=\"u\"> V</span></div>\n        <div class=\"status\" id=\"battStat\">● --</div>\n        <div class=\"legend\" id=\"battLegend\"></div>\n      </div>\n    </div>\n  </div>\n\n  <!-- ROW B : tanks + alerts -->\n  <div class=\"rowB\">\n    <div class=\"card tint-sky\" id=\"cardWater\">\n      <div class=\"ctitle\"><span class=\"dot\"></span>Water Tank</div>\n      <div class=\"tank\"><div class=\"tsvg\" id=\"tWater\"></div>\n        <div class=\"tinfo\">\n          <div class=\"big\"><span class=\"v\">--</span><span class=\"u\">%</span></div>\n          <div class=\"lbl\">WATER LEVEL</div>\n          <div class=\"bar\"><div class=\"fill\" style=\"background:linear-gradient(90deg,#2563eb,#38bdf8)\"></div></div>\n          <div class=\"kv\"><span>Stored</span><b class=\"mono stored\">--</b></div>\n          <div class=\"kv\"><span>Capacity</span><b class=\"mono cap\">--</b></div>\n          <div class=\"kv\"><span>Change (1 h)</span><b class=\"mono chg\">--</b></div>\n          <div class=\"status tstat\">● --</div>\n        </div>\n      </div>\n    </div>\n    <div class=\"card tint-amber\" id=\"cardDiesel\">\n      <div class=\"ctitle\"><span class=\"dot\"></span>Diesel Tank</div>\n      <div class=\"tank\"><div class=\"tsvg\" id=\"tDiesel\"></div>\n        <div class=\"tinfo\">\n          <div class=\"big\"><span class=\"v\">--</span><span class=\"u\">%</span></div>\n          <div class=\"lbl\">DIESEL LEVEL</div>\n          <div class=\"bar\"><div class=\"fill\" style=\"background:linear-gradient(90deg,#d97706,#fbbf24)\"></div></div>\n          <div class=\"kv\"><span>Stored</span><b class=\"mono stored\">--</b></div>\n          <div class=\"kv\"><span>Capacity</span><b class=\"mono cap\">--</b></div>\n          <div class=\"kv\"><span>Change (1 h)</span><b class=\"mono chg\">--</b></div>\n          <div class=\"status tstat\">● --</div>\n        </div>\n      </div>\n    </div>\n\n    <div class=\"card alerts tint-slate\">\n      <div class=\"ctitle\"><span class=\"dot\" id=\"alertDot\"></span>Fire Pump System Alerts<span class=\"acount\" id=\"alertCount\"></span></div>\n      <div id=\"alertList\"></div>\n    </div>\n  </div>\n\n  <!-- ROW C : pump status -->\n  <div id=\"pumps\" class=\"pumps\"></div>\n\n</div>\n</div>\n",
+        "onInit": "// ===================== FIRE PUMP PANEL - onInit =====================\n// Builds the static graphics once. onRender() only updates values.\n// Everything below can be overridden from the panel's \"Code data\" JSON.\nconst DEF = {\n  water:  { capacity: 480, unit: 'KL', sensorMax: 500 },\n  diesel: { capacity: 180, unit: 'L',  sensorMax: 200 },\n  pressureMax: 10,\n  batteryMax: 13,\n  staleAfterSec: 120,\n\n  // colour + alert severity for every state\n  states: {\n    critical:   { label: 'CRITICAL',   color: '#dc2626', text: '#b91c1c', bg: '#fef2f2', alert: 'critical' },\n    low:        { label: 'LOW',        color: '#eab308', text: '#a16207', bg: '#fefce8', alert: 'warning'  },\n    normal:     { label: 'NORMAL',     color: '#16a34a', text: '#15803d', bg: '#f0fdf4', alert: null       },\n    acceptable: { label: 'ACCEPTABLE', color: '#0ea5e9', text: '#0369a1', bg: '#f0f9ff', alert: null       },\n    high:       { label: 'HIGH',       color: '#ea580c', text: '#c2410c', bg: '#fff7ed', alert: 'warning'  },\n    overflow:   { label: 'OVERFLOW',   color: '#7c3aed', text: '#6d28d9', bg: '#f5f3ff', alert: 'warning'  },\n    full:       { label: 'FULL',       color: '#16a34a', text: '#15803d', bg: '#f0fdf4', alert: null       },\n    nodata:     { label: 'NO DATA',    color: '#94a3b8', text: '#64748b', bg: '#f1f5f9', alert: null       }\n  },\n\n  // bands: value is checked from top to bottom; first band where value < max\n  // (or <= max when \"incl\": true) wins. Last band has max: null (= everything above)\n  bands: {\n    pressure: [\n      { max: 3,    state: 'critical' },\n      { max: 5,    state: 'low' },\n      { max: 7,    state: 'normal' },\n      { max: 8,    state: 'acceptable', incl: true },\n      { max: null, state: 'high' }\n    ],\n    water_pct: [                       // % of capacity (480 KL)\n      { max: 80,   state: 'low' },\n      { max: 100,  state: 'normal', incl: true },\n      { max: null, state: 'overflow' }\n    ],\n    diesel_pct: [                      // % of capacity (180 L)\n      { max: 75,   state: 'low' },\n      { max: 100,  state: 'normal', incl: true },\n      { max: null, state: 'overflow' }\n    ],\n    battery: [\n      { max: 10,   state: 'critical' },\n      { max: 11.5, state: 'low' },\n      { max: 12.8, state: 'normal' },\n      { max: null, state: 'full' }\n    ]\n  },\n\n  pumps: [\n    { key: 'main_pump1',   name: 'Main Pump 1',    type: 'MAIN · ELECTRIC' },\n    { key: 'main_pump2',   name: 'Main Pump 2',    type: 'MAIN · DIESEL' },\n    { key: 'jockey_pump3', name: 'Jockey Pump J3', type: 'JOCKEY' },\n    { key: 'jockey_pump4', name: 'Jockey Pump J4', type: 'JOCKEY' }\n  ]\n};\nconst user = (typeof codeData !== 'undefined' && codeData) ? codeData : {};\nconst cfg = Object.assign({}, DEF, user);\n['water', 'diesel', 'states', 'bands'].forEach(k => cfg[k] = Object.assign({}, DEF[k], user[k] || {}));\n\nconst $ = s => htmlNode.querySelector(s);\nconst ST = cfg.states;\n\n// ---------- header icon (generic flame - no brand logos)\n$('#brandIcon').innerHTML = `<svg width=\"30\" height=\"30\" viewBox=\"0 0 24 24\"><path d=\"M12 2 C12 2 5 8.5 5 14.5 A7 7 0 0 0 19 14.5 C19 11.5 17.5 9.5 16.5 8.5 C16.5 10.5 15.5 11.5 14.5 11.5 C14.5 8 13 4.5 12 2 Z\" fill=\"#e11d2a\"/><path d=\"M12 22 A4 4 0 0 1 8 18 C8 15.5 10 14 12 12 C14 14 16 15.5 16 18 A4 4 0 0 1 12 22 Z\" fill=\"#fbbf24\"/></svg>`;\n\n// ---------- battery legend (from bands.battery)\n(() => { let l = 0; $('#battLegend').innerHTML = cfg.bands.battery.map(b => {\n  const t = b.max == null ? `>${l}` : `${l}–${b.max}`; l = b.max;\n  return `<span><i style=\"background:${ST[b.state].color}\"></i>${ST[b.state].label[0] + ST[b.state].label.slice(1).toLowerCase()} ${t} V</span>`; }).join(''); })();\n\n// ---------- gauge (0 - pressureMax bar, zones from bands.pressure)\nconst G = { cx: 165, cy: 150, r: 110, a0: -210, a1: 30 };\nfunction buildGauge(el, key, max) {\n  const bands = cfg.bands.pressure;\n  const ang = v => G.a0 + (v / max) * (G.a1 - G.a0);\n  const pt = (a, rr) => [G.cx + rr * Math.cos(a * Math.PI / 180), G.cy + rr * Math.sin(a * Math.PI / 180)];\n  const arc = (v0, v1, rr) => { const [x0, y0] = pt(ang(v0), rr), [x1, y1] = pt(ang(v1), rr);\n    return `M${x0} ${y0} A${rr} ${rr} 0 ${ang(v1) - ang(v0) > 180 ? 1 : 0} 1 ${x1} ${y1}`; };\n  let s = `<svg width=\"292\" height=\"204\" viewBox=\"0 0 330 230\"><defs>\n    <filter id=\"sh_${key}\" x=\"-50%\" y=\"-50%\" width=\"200%\" height=\"200%\"><feDropShadow dx=\"0\" dy=\"2\" stdDeviation=\"2\" flood-color=\"#0f172a\" flood-opacity=\".25\"/></filter>\n    <radialGradient id=\"hub_${key}\"><stop offset=\"0\" stop-color=\"#64748b\"/><stop offset=\"1\" stop-color=\"#0f172a\"/></radialGradient></defs>\n    <path d=\"${arc(0, max, G.r)}\" stroke=\"#eef2f7\" stroke-width=\"24\" fill=\"none\"/>`;\n  let lo = 0;\n  bands.forEach(b => { const hi = b.max == null ? max : Math.min(b.max, max);\n    if (hi > lo) s += `<path d=\"${arc(lo, hi, G.r)}\" stroke=\"${ST[b.state].color}\" stroke-width=\"14\" fill=\"none\"/>`; lo = hi; });\n  s += `<path d=\"${arc(0, max, G.r - 22)}\" stroke=\"#eef2f7\" stroke-width=\"6\" stroke-linecap=\"round\" fill=\"none\"/>\n    <path class=\"varc\" d=\"${arc(0, max, G.r - 22)}\" pathLength=\"100\" stroke=\"#16a34a\" stroke-width=\"6\" stroke-linecap=\"round\" fill=\"none\" stroke-dasharray=\"0 100\"/>`;\n  for (let i = 0; i <= max; i++) {\n    const [x0, y0] = pt(ang(i), G.r + 10), [x1, y1] = pt(ang(i), G.r + 18), [tx, ty] = pt(ang(i), G.r + 30);\n    s += `<line x1=\"${x0}\" y1=\"${y0}\" x2=\"${x1}\" y2=\"${y1}\" stroke=\"#64748b\" stroke-width=\"2\"/><text x=\"${tx}\" y=\"${ty + 4}\" fill=\"#475569\" font-size=\"12\" font-weight=\"600\" text-anchor=\"middle\" font-family=\"DejaVu Sans Mono,monospace\">${i}</text>`;\n    if (i < max) for (let k = 1; k < 5; k++) { const [a, b] = pt(ang(i + k / 5), G.r + 10), [c, d] = pt(ang(i + k / 5), G.r + 14);\n      s += `<line x1=\"${a}\" y1=\"${b}\" x2=\"${c}\" y2=\"${d}\" stroke=\"#cbd5e1\" stroke-width=\"1\"/>`; }\n  }\n  const [nx, ny] = pt(G.a0, G.r - 12), [bx1, by1] = pt(G.a0 + 90, 7), [bx2, by2] = pt(G.a0 - 90, 7);\n  s += `<g class=\"needle\" style=\"transform-origin:${G.cx}px ${G.cy}px;transform:rotate(0deg)\"><polygon points=\"${nx},${ny} ${bx1},${by1} ${bx2},${by2}\" fill=\"#1e293b\" filter=\"url(#sh_${key})\"/></g>\n    <circle cx=\"${G.cx}\" cy=\"${G.cy}\" r=\"13\" fill=\"url(#hub_${key})\" stroke=\"#fff\" stroke-width=\"3\"/></svg>\n    <div class=\"gval mono\"><span class=\"v\">--</span><span class=\"u\">bar</span></div>\n    <div class=\"status\">● --</div>\n    <div class=\"legend\">${(() => { let l = 0; return bands.map(b => { const t = b.max == null ? `>${l}` : `${l}–${b.max}`; l = b.max;\n      return `<span><i style=\"background:${ST[b.state].color}\"></i>${ST[b.state].label[0] + ST[b.state].label.slice(1).toLowerCase()} ${t}</span>`; }).join(''); })()}</div>`;\n  el.innerHTML = s;\n}\nbuildGauge($('#gInlet'), 'inlet_pressure', cfg.pressureMax);\nbuildGauge($('#gOutlet'), 'outlet_pressure', cfg.pressureMax);\n\n// ---------- tank (shell shows 0 - 110 % of capacity; dashed line = FULL 100 %)\nconst TK = { W: 150, H: 250, x: 12, y: 22, w: 126, h: 206, top: 110 };\nfunction buildTank(el, id, c1, c2) {\n  const { W, H, x, y, w, h, top } = TK, Y = p => y + h * (1 - p / top);\n  let s = `<svg width=\"${W}\" height=\"${H}\" viewBox=\"0 0 ${W} ${H}\"><defs>\n    <linearGradient id=\"liq_${id}\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"${c2}\"/><stop offset=\"1\" stop-color=\"${c1}\"/></linearGradient>\n    <linearGradient id=\"glass_${id}\" x1=\"0\" x2=\"1\"><stop offset=\"0\" stop-color=\"rgba(255,255,255,.55)\"/><stop offset=\".22\" stop-color=\"rgba(255,255,255,.05)\"/><stop offset=\".8\" stop-color=\"rgba(255,255,255,0)\"/><stop offset=\"1\" stop-color=\"rgba(255,255,255,.35)\"/></linearGradient>\n    <clipPath id=\"cl_${id}\"><rect x=\"${x}\" y=\"${y}\" width=\"${w}\" height=\"${h}\" rx=\"20\"/></clipPath></defs>\n    <rect x=\"${x}\" y=\"${y}\" width=\"${w}\" height=\"${h}\" rx=\"20\" fill=\"#f1f5f9\"/>\n    <g clip-path=\"url(#cl_${id})\">\n      <rect x=\"${x}\" y=\"${y}\" width=\"${w}\" height=\"${Y(100) - y}\" fill=\"rgba(124,58,237,.08)\"/>\n      <g class=\"liquid\" style=\"transform:translateY(${h}px)\">\n      <rect x=\"${x}\" y=\"${y}\" width=\"${w}\" height=\"${h + 10}\" fill=\"url(#liq_${id})\"/>\n      <path d=\"M${x - 20} ${y} q15 -8 30 0 t30 0 t30 0 t30 0 t30 0 t30 0 v12 h-180z\" fill=\"${c2}\"><animateTransform attributeName=\"transform\" type=\"translate\" from=\"0 0\" to=\"-60 0\" dur=\"2.5s\" repeatCount=\"indefinite\"/></path>\n      <path d=\"M${x - 20} ${y + 5} q15 7 30 0 t30 0 t30 0 t30 0 t30 0 t30 0 v12 h-180z\" fill=\"#fff\" opacity=\".25\"><animateTransform attributeName=\"transform\" type=\"translate\" from=\"-60 0\" to=\"0 0\" dur=\"3.5s\" repeatCount=\"indefinite\"/></path>`;\n  [[40, 200], [70, 180], [95, 210], [55, 160], [110, 170]].forEach((b, i) =>\n    s += `<circle cx=\"${b[0]}\" cy=\"${b[1]}\" r=\"${2 + i % 3}\" fill=\"rgba(255,255,255,.6)\"><animate attributeName=\"cy\" values=\"${b[1]};${y + 10}\" dur=\"${2.5 + i * .6}s\" repeatCount=\"indefinite\"/><animate attributeName=\"opacity\" values=\"0;1;0\" dur=\"${2.5 + i * .6}s\" repeatCount=\"indefinite\"/></circle>`);\n  s += `</g></g>\n    <rect x=\"${x}\" y=\"${y}\" width=\"${w}\" height=\"${h}\" rx=\"20\" fill=\"url(#glass_${id})\" stroke=\"#94a3b8\" stroke-width=\"2\"/>\n    <line x1=\"${x + 2}\" y1=\"${Y(100)}\" x2=\"${x + w - 2}\" y2=\"${Y(100)}\" stroke=\"#7c3aed\" stroke-width=\"1.6\" stroke-dasharray=\"5 3\"/>\n    <text x=\"${x + 8}\" y=\"${Y(100) - 4}\" font-size=\"8.5\" font-weight=\"700\" fill=\"#6d28d9\" font-family=\"DejaVu Sans Mono,monospace\">FULL</text>`;\n  [0, 25, 50, 75, 100].forEach(p => { const ty = Y(p);\n    s += `<line x1=\"${x + w - 16}\" y1=\"${ty}\" x2=\"${x + w - 4}\" y2=\"${ty}\" stroke=\"#475569\" stroke-width=\"1.5\"/><text x=\"${x + w - 20}\" y=\"${ty + 3.5}\" font-size=\"9\" fill=\"#334155\" text-anchor=\"end\" font-family=\"DejaVu Sans Mono,monospace\">${p}</text>`; });\n  s += `<rect x=\"${x + 38}\" y=\"6\" width=\"50\" height=\"14\" rx=\"3\" fill=\"#94a3b8\"/>\n    <text class=\"tlabel\" x=\"${W / 2 - 10}\" y=\"${y + h / 2}\" text-anchor=\"middle\" font-size=\"19\" font-weight=\"800\" fill=\"#fff\" font-family=\"DejaVu Sans Mono,monospace\" style=\"paint-order:stroke;stroke:rgba(15,23,42,.35);stroke-width:3px\">--</text>\n    <rect x=\"${x + 20}\" y=\"${H - 14}\" width=\"16\" height=\"12\" fill=\"#94a3b8\"/><rect x=\"${x + w - 36}\" y=\"${H - 14}\" width=\"16\" height=\"12\" fill=\"#94a3b8\"/></svg>`;\n  el.innerHTML = s;\n}\nbuildTank($('#tWater'), 'water', '#1d4ed8', '#38bdf8');\nbuildTank($('#tDiesel'), 'diesel', '#b45309', '#fbbf24');\n\n// ---------- pumps\nconst fan = `<svg class=\"fan\" viewBox=\"0 0 74 74\"><circle class=\"ring\" cx=\"37\" cy=\"37\" r=\"34\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-dasharray=\"4 4\"/>\n  <g class=\"blades\">${[0, 60, 120, 180, 240, 300].map(a => `<path d=\"M37 37 C40 26 48 20 55 22 C50 28 44 33 37 37Z\" fill=\"currentColor\" transform=\"rotate(${a} 37 37)\"/>`).join('')}</g>\n  <circle cx=\"37\" cy=\"37\" r=\"6\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"2\"/></svg>`;\n$('#pumps').innerHTML = cfg.pumps.map(p => `\n  <div class=\"card pump off\" data-key=\"${p.key}\">\n    <div class=\"ptop\"><div><div class=\"pname\">${p.name}</div><div class=\"ptype\">${p.type}</div></div><div class=\"onb\">● OFF</div></div>\n    <div class=\"today\">TODAY (08:00 – 08:00)</div>\n    <div class=\"pmid\">${fan}<div class=\"pstats\">\n      <div class=\"ps\"><small>ON COUNT</small><b class=\"mono cnt\">--</b></div>\n      <div class=\"ps\"><small>ON TIME</small><b class=\"mono tm\">--<span class=\"u\"> min</span></b></div></div></div>\n    <div class=\"pbar\"><div></div></div>\n  </div>`).join('');\n\n// ---------- RESPONSIVE FIT  (phone / tablet / laptop / PC / TV / any browser zoom)\n// Cards are fluid (CSS grid). Only the \"scale unit\" --u changes, so text, gauges and tanks\n// grow / shrink with the window. On big screens it also fits the panel HEIGHT (no scrolling).\n//   bp-lg  : window >= 1000px  -> 3 cards per row, pumps 4 per row (or 2 when narrow)\n//   bp-md  : 620 - 999px       -> 2 cards per row, pumps 2 per row\n//   bp-sm  : < 620px           -> 1 card per row\nconst root = $('.fp-root'), stage = $('.fp-stage');\nconst DS = { card: 440, pump: 300, rowH: 330, pumpH: 212, hdrH: 74, gap: 12 };\nfunction fit() {\n  const W = root.offsetWidth, H = root.offsetHeight;\n  if (!W || !H) return;\n  const pad = W < 640 ? 8 : 12, sbar = 12;\n  const availW = W - 2 * pad - sbar, availH = H - 2 * pad;\n  const cols = W >= 1000 ? 3 : W >= 620 ? 2 : 1;\n  const bp = cols === 3 ? 'lg' : cols === 2 ? 'md' : 'sm';\n  const cardW = (availW - (cols - 1) * DS.gap) / cols;\n  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));\n  const uMin = cols === 3 ? 0.7 : 0.62, uMax = cols === 3 ? 3.2 : cols === 2 ? 1.6 : 1.3;\n  const pumpCols = uu => { const c = Math.floor((availW + DS.gap) / (DS.pump * uu + DS.gap)); return c >= 4 ? 4 : c >= 2 ? 2 : 1; };\n  let u = clamp(cardW / DS.card, uMin, uMax);\n  if (cols === 3) {                                    // fit the whole dashboard inside the panel height\n    const pr = Math.ceil(4 / pumpCols(u));\n    const dh = DS.hdrH + 3 * DS.gap + 2 * DS.rowH + pr * DS.pumpH + (pr - 1) * DS.gap;\n    u = clamp(Math.min(u, availH / dh), uMin, uMax);\n  }\n  const pc = pumpCols(u), prows = Math.ceil(4 / pc);\n  root.className = 'fp-root bp-' + bp;\n  root.style.setProperty('--u', u.toFixed(4) + 'px');\n  root.style.setProperty('--cols', cols);\n  root.style.setProperty('--pcols', pc);\n  root.style.setProperty('--prows', prows);\n  root.style.setProperty('--rowH', DS.rowH);\n  root.style.setProperty('--pad', pad + 'px');\n}\nif (htmlNode.__fpRO) htmlNode.__fpRO.disconnect();\nhtmlNode.__fpRO = new ResizeObserver(() => requestAnimationFrame(fit));\nhtmlNode.__fpRO.observe(root);\nfit();\n\n// ---------- live clock\nif (htmlNode.__fpClock) clearInterval(htmlNode.__fpClock);\nconst tick = () => {\n  const d = new Date();\n  $('#clockTime').textContent = d.toLocaleTimeString('en-GB', { hour12: false });\n  $('#clockDate').textContent = d.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase();\n};\ntick();\nhtmlNode.__fpClock = setInterval(tick, 1000);\n\nhtmlNode.__fpCfg = cfg;\n",
+        "onInitOnResize": false,
+        "onRender": "// ===================== FIRE PUMP PANEL - onRender =====================\n// Query returns rows ordered by time with the fire_pump_data columns.\nconst cfg = htmlNode.__fpCfg;\nconst $ = s => htmlNode.querySelector(s);\nconst ST = cfg.states, B = cfg.bands;\n\n// ---------- data frame -> { column: [values] }\nconst cols = {};\n(data.series || []).forEach(frame => frame.fields.forEach(f => {\n  const v = f.values;\n  cols[f.name] = Array.isArray(v) ? v : (v && v.toArray ? v.toArray() : Array.from(v || []));\n}));\nconst timeCol = cols.time || cols.ts || [];\nconst n = timeCol.length, has = n > 0;\nconst last = k => (cols[k] && cols[k].length) ? Number(cols[k][cols[k].length - 1]) : NaN;\n\n// ---------- band helpers\nfunction band(v, bands) {\n  if (v == null || isNaN(v)) return { state: 'nodata', lo: null, hi: null };\n  let lo = null;\n  for (const b of bands) {\n    if (b.max == null || v < b.max || (b.incl && v === b.max)) return { state: b.state, lo, hi: b.max };\n    lo = b.max;\n  }\n  return { state: 'nodata', lo: null, hi: null };\n}\nconst alertOf = s => ST[s] && ST[s].alert;\nfunction paint(el, s) {                     // apply state colours to an element (CSS variables)\n  const c = ST[s] || ST.nodata;\n  el.style.setProperty('--c', c.color); el.style.setProperty('--t', c.text); el.style.setProperty('--b', c.bg);\n}\nfunction card(el, s) {\n  paint(el, s);\n  el.classList.remove('alarm-critical', 'alarm-warning');\n  const a = alertOf(s); if (a) el.classList.add('alarm-' + a);\n  [...el.classList].filter(c => c.startsWith('state-')).forEach(c => el.classList.remove(c));\n  el.classList.add('state-' + s);\n}\nconst fmt = (v, d) => isNaN(v) ? '--' : v.toFixed(d);\nconst dur = ms => { const m = Math.floor(ms / 60000); return m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m` : `${m}m`; };\nconst fdt = d => d.toLocaleString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });\n// start time of the current alert period (walk back while the state still raises an alert)\nfunction since(values, bands, conv) {\n  let i = values.length - 1;\n  const st = j => band(conv(Number(values[j])), bands).state;\n  if (i < 0 || !alertOf(st(i))) return null;\n  const cur = st(i);\n  while (i > 0 && st(i - 1) === cur) i--;\n  return new Date(timeCol[i]);\n}\nconst items = [];\n\n// ---------- gauges\nfunction gauge(id, key, label) {\n  const el = $(id), v = last(key), bd = band(v, B.pressure), s = bd.state, max = cfg.pressureMax;\n  const p = isNaN(v) ? 0 : Math.max(0, Math.min(1, v / max));\n  el.querySelector('.needle').style.transform = `rotate(${p * 240}deg)`;\n  const arc = el.querySelector('.varc');\n  arc.setAttribute('stroke-dasharray', `${(p * 100).toFixed(2)} 100`);\n  arc.setAttribute('stroke', ST[s].color);\n  el.querySelector('.gval .v').textContent = fmt(v, 2);\n  el.querySelector('.gval').style.color = s === 'normal' ? '#0f172a' : ST[s].text;\n  el.querySelector('.status').textContent = '● ' + (s === 'nodata' ? 'NO DATA' : ST[s].label + ' PRESSURE');\n  card(el.closest('.card'), s);\n  items.push({ label, v, s, bd, unit: 'bar', d: 2, vals: cols[key] || [], bands: B.pressure, conv: x => x });\n}\ngauge('#gInlet', 'inlet_pressure', 'Water Inlet Pressure');\ngauge('#gOutlet', 'outlet_pressure', 'Water Outlet Pressure');\n\n// ---------- tanks\nfunction tank(cardId, key, tc, bands, label) {\n  const el = $(cardId), v = last(key), pct = isNaN(v) ? NaN : v / tc.capacity * 100;\n  const bd = band(pct, bands), s = bd.state;\n  const p = isNaN(pct) ? 0 : Math.max(0, Math.min(110, pct));\n  const h = 206, y = 22, top = 110;\n  el.querySelector('.liquid').style.transform = `translateY(${h * (1 - p / top)}px)`;\n  const lab = el.querySelector('.tlabel');\n  lab.textContent = isNaN(v) ? '--' : `${fmt(v, v >= 100 ? 0 : 1)} ${tc.unit}`;\n  lab.setAttribute('y', Math.min(y + h - 12, Math.max(y + 44, y + h * (1 - p / top) + 34)));\n  el.querySelector('.big .v').textContent = isNaN(pct) ? '--' : Math.round(pct);\n  el.querySelector('.bar .fill').style.width = Math.min(100, p) + '%';\n  el.querySelector('.stored').textContent = `${fmt(v, 1)} ${tc.unit}`;\n  el.querySelector('.cap').textContent = `${tc.capacity} ${tc.unit}`;\n  let chg = '--';\n  if (has) {\n    const tEnd = new Date(timeCol[n - 1]).getTime();\n    let j = n - 1; while (j > 0 && new Date(timeCol[j]).getTime() > tEnd - 3600e3) j--;\n    if (j < n - 1) { const d = v - Number(cols[key][j]); chg = (d >= 0 ? '+' : '') + d.toFixed(1) + ' ' + tc.unit; }\n  }\n  el.querySelector('.chg').textContent = chg;\n  el.querySelector('.tstat').textContent = '● ' + (s === 'low' ? 'LOW LEVEL' : s === 'overflow' ? 'OVERFLOW' : ST[s].label);\n  card(el, s);\n  items.push({ label, v: pct, s, bd, unit: '%', d: 0, raw: `${fmt(v, 1)} ${tc.unit}`, vals: cols[key] || [], bands, conv: x => x / tc.capacity * 100 });\n}\ntank('#cardWater', 'water_tank_level', cfg.water, B.water_pct, 'Water Tank Level');\ntank('#cardDiesel', 'diesel_tank_level', cfg.diesel, B.diesel_pct, 'Diesel Tank Level');\n\n// ---------- battery\n{\n  const v = last('battery_voltage'), bd = band(v, B.battery), s = bd.state, el = $('#cardBatt');\n  $('#battVal').textContent = fmt(v, 2);\n  const p = isNaN(v) ? 0 : Math.max(0.05, Math.min(1, v / cfg.batteryMax));\n  $('#battFill').setAttribute('width', (84 * p).toFixed(1));\n  $('#battStat').textContent = '● ' + ({ critical: 'CRITICAL · CHARGE NOW', low: 'LOW · CHECK CHARGER', normal: 'NORMAL', full: 'FULLY CHARGED', nodata: 'NO DATA' }[s] || ST[s].label);\n  card(el, s);\n  items.push({ label: 'Battery Voltage', v, s, bd, unit: 'V', d: 2, vals: cols.battery_voltage || [], bands: B.battery, conv: x => x });\n}\n\n// ---------- pumps\nlet onCount = 0;\ncfg.pumps.forEach(p => {\n  const el = htmlNode.querySelector(`.pump[data-key=\"${p.key}\"]`);\n  if (!el) return;\n  const s = last(p.key + '_status'), cnt = last(p.key + '_on_count'), tm = last(p.key + '_on_time_min');\n  const on = s === 1; if (on) onCount++;\n  el.classList.toggle('on', on); el.classList.toggle('off', !on);\n  el.style.removeProperty('--c');\n  el.querySelector('.onb').textContent = isNaN(s) ? '● --' : (on ? '● ON' : '● OFF');\n  el.querySelector('.cnt').textContent = isNaN(cnt) ? '--' : cnt;\n  el.querySelector('.tm').innerHTML = `${isNaN(tm) ? '--' : Math.round(tm)}<span class=\"u\"> min</span>`;\n  el.querySelector('.pbar div').style.width = isNaN(tm) ? '0' : Math.min(100, tm / 1440 * 100) + '%';\n});\n\n// ---------- header pills\nconst pill = (el, s, text, blink) => { paint(el, s); el.classList.toggle('blink', !!blink); el.querySelector('.t').textContent = text; };\npill($('#pillPumps'), has ? (onCount ? 'normal' : 'nodata') : 'nodata', has ? `${onCount}/${cfg.pumps.length} PUMPS ON` : 'NO DATA');\n\nconst active = items.filter(i => alertOf(i.s)).sort((a, b) => (alertOf(a.s) === 'critical' ? 0 : 1) - (alertOf(b.s) === 'critical' ? 0 : 1));\nconst nCrit = active.filter(a => alertOf(a.s) === 'critical').length;\nconst lastTs = has ? new Date(timeCol[n - 1]).getTime() : 0;\nconst stale = has && (Date.now() - lastTs) / 1000 > cfg.staleAfterSec;\nconst pa = $('#pillAlerts');\nif (!has) pill(pa, 'nodata', 'NO DATA');\nelse if (stale) pill(pa, 'high', 'DATA STALE · ' + dur(Date.now() - lastTs));\nelse if (nCrit) pill(pa, 'critical', `${nCrit} CRITICAL ALERT${nCrit > 1 ? 'S' : ''}`, true);\nelse if (active.length) pill(pa, 'high', `${active.length} WARNING${active.length > 1 ? 'S' : ''}`);\nelse pill(pa, 'normal', 'ALL NORMAL');\n\n// ---------- alert list\nconst ac = $('.alerts');\ncard(ac, nCrit ? 'critical' : active.length ? 'high' : has ? 'normal' : 'nodata');\nac.classList.remove('alarm-warning', 'alarm-critical');\n$('#alertCount').textContent = active.length ? `${active.length} ACTIVE` : '';\n\nconst rangeTxt = (bd, unit) => bd.lo == null ? `below ${bd.hi} ${unit}` : bd.hi == null ? `above ${bd.lo} ${unit}` : `${bd.lo}–${bd.hi} ${unit}`;\nif (!active.length) {\n  $('#alertList').innerHTML = `<div class=\"allok\"><svg width=\"46\" height=\"46\" viewBox=\"0 0 46 46\"><circle cx=\"23\" cy=\"23\" r=\"21\" fill=\"#f0fdf4\" stroke=\"#16a34a\" stroke-width=\"3\"/><path d=\"M13 24 l7 7 l13 -15\" fill=\"none\" stroke=\"#16a34a\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>${has ? 'ALL SYSTEMS NORMAL' : 'WAITING FOR DATA'}</div>`;\n} else {\n  $('#alertList').innerHTML = active.map(a => {\n    const c = ST[a.s], st = since(a.vals, a.bands, a.conv);\n    return `<div class=\"alert ${alertOf(a.s)}\" style=\"--c:${c.color};--t:${c.text};--b:${c.bg}\">\n      <h4>${a.label}<span class=\"sev\">${c.label}</span></h4>\n      <p>Value: <b style=\"color:${c.text}\">${a.raw ? a.raw + ' (' + fmt(a.v, 0) + '%)' : fmt(a.v, a.d) + ' ' + a.unit}</b> · Range ${rangeTxt(a.bd, a.unit)}</p>\n      ${st ? `<p class=\"mono\" style=\"font-size:11px\">From ${fdt(st)} → <b style=\"color:${c.text}\">Ongoing</b> (${dur(lastTs - st.getTime())})</p>` : ''}</div>`;\n  }).join('');\n}\n",
+        "overflow": "hidden",
+        "panelupdateOnMount": true,
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ]
+        },
+        "renderOnMount": true,
+        "rootCSS": "",
+        "useGrafanaScrollbar": false
+      },
+      "pluginVersion": "2.2.3",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "fire-pump-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT ts AS \"time\",\n  inlet_pressure, outlet_pressure, battery_voltage,\n  water_tank_level, diesel_tank_level,\n  main_pump1_status, main_pump1_on_count, main_pump1_on_time_min,\n  main_pump2_status, main_pump2_on_count, main_pump2_on_time_min,\n  jockey_pump3_status, jockey_pump3_on_count, jockey_pump3_on_time_min,\n  jockey_pump4_status, jockey_pump4_on_count, jockey_pump4_on_time_min\nFROM fire_pump_data\nWHERE $__timeFilter(ts)\nORDER BY ts",
+          "refId": "A"
+        }
+      ],
+      "title": "",
+      "type": "gapit-htmlgraphics-panel"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "fire-pump-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "#16a34a",
+            "mode": "fixed"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "axisSoftMin": 0,
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 22,
+            "gradientMode": "opacity",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "smooth",
+            "lineStyle": {
+              "fill": "solid"
+            },
+            "lineWidth": 2,
+            "pointSize": 4,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "showValues": false,
+            "spanNulls": 120000,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "line+area"
+            }
+          },
+          "decimals": 2,
+          "mappings": [],
+          "max": 10,
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#dc262626",
+                "value": 0
+              },
+              {
+                "color": "#eab30826",
+                "value": 3
+              },
+              {
+                "color": "#16a34a14",
+                "value": 5
+              },
+              {
+                "color": "#0ea5e91c",
+                "value": 7
+              },
+              {
+                "color": "#ea580c26",
+                "value": 8
+              }
+            ]
+          },
+          "unit": "pressurebar"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Inlet"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#2563eb",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Outlet"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#7c3aed",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 26
+      },
+      "id": 2,
+      "options": {
+        "legend": {
+          "calcs": [
+            "min",
+            "max",
+            "mean",
+            "lastNotNull"
+          ],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "pluginVersion": "12.3.1",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "fire-pump-postgres"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT ts AS \"time\", inlet_pressure AS \"Inlet\", outlet_pressure AS \"Outlet\"\nFROM fire_pump_data\nWHERE $__timeFilter(ts)\nORDER BY ts",
+          "refId": "A"
+        }
+      ],
+      "title": "Water Pressure · Inlet / Outlet",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "fire-pump-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "#16a34a",
+            "mode": "fixed"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "axisSoftMin": 0,
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 22,
+            "gradientMode": "opacity",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "smooth",
+            "lineStyle": {
+              "fill": "solid"
+            },
+            "lineWidth": 2,
+            "pointSize": 4,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "showValues": false,
+            "spanNulls": 120000,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "line+area"
+            }
+          },
+          "decimals": 1,
+          "mappings": [],
+          "max": 500,
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#eab30826",
+                "value": 0
+              },
+              {
+                "color": "#16a34a14",
+                "value": 384
+              },
+              {
+                "color": "#7c3aed24",
+                "value": 480.01
+              }
+            ]
+          },
+          "unit": "suffix: KL"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Water"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#0284c7",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 26
+      },
+      "id": 3,
+      "options": {
+        "legend": {
+          "calcs": [
+            "min",
+            "max",
+            "mean",
+            "lastNotNull"
+          ],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "pluginVersion": "12.3.1",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "fire-pump-postgres"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT ts AS \"time\", water_tank_level AS \"Water\"\nFROM fire_pump_data\nWHERE $__timeFilter(ts)\nORDER BY ts",
+          "refId": "A"
+        }
+      ],
+      "title": "Water Tank Level (full 480 KL)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "fire-pump-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "#16a34a",
+            "mode": "fixed"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "axisSoftMin": 0,
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 22,
+            "gradientMode": "opacity",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "smooth",
+            "lineStyle": {
+              "fill": "solid"
+            },
+            "lineWidth": 2,
+            "pointSize": 4,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "showValues": false,
+            "spanNulls": 120000,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "line+area"
+            }
+          },
+          "decimals": 1,
+          "mappings": [],
+          "max": 200,
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#eab30826",
+                "value": 0
+              },
+              {
+                "color": "#16a34a14",
+                "value": 135
+              },
+              {
+                "color": "#7c3aed24",
+                "value": 180.01
+              }
+            ]
+          },
+          "unit": "litre"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Diesel"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#d97706",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 35
+      },
+      "id": 4,
+      "options": {
+        "legend": {
+          "calcs": [
+            "min",
+            "max",
+            "mean",
+            "lastNotNull"
+          ],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "pluginVersion": "12.3.1",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "fire-pump-postgres"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT ts AS \"time\", diesel_tank_level AS \"Diesel\"\nFROM fire_pump_data\nWHERE $__timeFilter(ts)\nORDER BY ts",
+          "refId": "A"
+        }
+      ],
+      "title": "Diesel Tank Level (full 180 L)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "fire-pump-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "#16a34a",
+            "mode": "fixed"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "axisSoftMin": 0,
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 22,
+            "gradientMode": "opacity",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "smooth",
+            "lineStyle": {
+              "fill": "solid"
+            },
+            "lineWidth": 2,
+            "pointSize": 4,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "showValues": false,
+            "spanNulls": 120000,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "line+area"
+            }
+          },
+          "decimals": 2,
+          "mappings": [],
+          "max": 13,
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#dc262626",
+                "value": 0
+              },
+              {
+                "color": "#eab30826",
+                "value": 10
+              },
+              {
+                "color": "#16a34a14",
+                "value": 11.5
+              },
+              {
+                "color": "#16a34a2e",
+                "value": 12.8
+              }
+            ]
+          },
+          "unit": "volt"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Battery"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#16a34a",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 35
+      },
+      "id": 6,
+      "options": {
+        "legend": {
+          "calcs": [
+            "min",
+            "max",
+            "mean",
+            "lastNotNull"
+          ],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "pluginVersion": "12.3.1",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "fire-pump-postgres"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT ts AS \"time\", battery_voltage AS \"Battery\"\nFROM fire_pump_data\nWHERE $__timeFilter(ts)\nORDER BY ts",
+          "refId": "A"
+        }
+      ],
+      "title": "Battery Voltage",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "fire-pump-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "custom": {
+            "axisPlacement": "auto",
+            "fillOpacity": 85,
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineWidth": 0,
+            "spanNulls": false
+          },
+          "mappings": [
+            {
+              "options": {
+                "0": {
+                  "color": "#e2e8f0",
+                  "index": 0,
+                  "text": "OFF"
+                },
+                "1": {
+                  "color": "#16a34a",
+                  "index": 1,
+                  "text": "ON"
+                }
+              },
+              "type": "value"
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#e2e8f0",
+                "value": 0
+              },
+              {
+                "color": "#16a34a",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 24,
+        "x": 0,
+        "y": 44
+      },
+      "id": 5,
+      "options": {
+        "alignValue": "center",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
+        },
+        "mergeValues": true,
+        "rowHeight": 0.8,
+        "showValue": "never",
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "pluginVersion": "12.3.1",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "fire-pump-postgres"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT ts AS \"time\",\n  main_pump1_status AS \"Main Pump 1\",\n  main_pump2_status AS \"Main Pump 2\",\n  jockey_pump3_status AS \"Jockey Pump J3\",\n  jockey_pump4_status AS \"Jockey Pump J4\"\nFROM fire_pump_data\nWHERE $__timeFilter(ts)\nORDER BY ts",
+          "refId": "A"
+        }
+      ],
+      "title": "Pump Run History (ON / OFF)",
+      "type": "state-timeline"
+    }
+  ],
+  "preload": false,
+  "refresh": "30s",
+  "schemaVersion": 42,
+  "tags": [
+    "fire-pump",
+    "monitoring"
+  ],
+  "templating": {
+    "list": []
+  },
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "timepicker": {
+    "refresh_intervals": [
+      "10s",
+      "30s",
+      "1m",
+      "5m",
+      "15m"
+    ]
+  },
+  "timezone": "browser",
+  "title": "Fire Pump Monitoring",
+  "uid": "fire-pump-insights",
+  "version": 4
+}

@@ -1,0 +1,11 @@
+{
+    "name": "fire-pump-node-red",
+    "description": "Node-RED modules used by the fire pump monitoring flows",
+    "version": "1.0.0",
+    "private": true,
+    "dependencies": {
+        "node-red-contrib-postgresql": "0.15.4",
+        "node-red-node-email": "5.2.5",
+        "pdfkit": "^0.17.0"
+    }
+}

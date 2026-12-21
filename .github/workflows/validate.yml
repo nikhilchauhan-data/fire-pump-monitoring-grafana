@@ -1,0 +1,43 @@
+name: validate
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  files:
+    name: JSON, flows and secret checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/check_repo.py
+
+  database:
+    name: SQL schema, roles and sample data
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: fire_pump_db
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: fire_pump_db
+      POSTGRES_USER: postgres
+      POSTGRES_DB: fire_pump_db
+    steps:
+      - uses: actions/checkout@v4
+      - run: psql -v ON_ERROR_STOP=1 -f db/init/01_schema.sql
+      - run: bash db/init/02_roles.sh
+        env:
+          NODERED_WRITER_PASSWORD: ci-writer
+          GRAFANA_READER_PASSWORD: ci-reader
+      - run: bash scripts/load_sample_data.sh docs/samples/SAMPLE_DAILY_EMAIL_READINGS.csv
+      - run: psql -Atc "SELECT count(*) FROM fire_pump_data" | grep -qx 237

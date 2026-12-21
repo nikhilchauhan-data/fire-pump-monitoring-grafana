@@ -1,0 +1,17 @@
+# secrets and local config
+.env
+*.env
+!.env.example
+
+# Node-RED runtime files (credentials are encrypted here - still never commit them)
+flows_cred.json
+*_cred.json
+.config*.json
+.sessions.json
+node_modules/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

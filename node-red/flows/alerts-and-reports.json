@@ -1,0 +1,766 @@
+[
+    {
+        "id": "fpalerttab0001",
+        "type": "tab",
+        "label": "Alerts and daily report",
+        "disabled": false,
+        "info": "Live limit alerts, restored mails and the daily PDF + CSV report. Configuration is read from environment variables - see the README comment node.",
+        "env": []
+    },
+    {
+        "id": "fpc_readme",
+        "type": "comment",
+        "z": "fpalerttab0001",
+        "name": "README - read first (double-click)",
+        "info": "PREVIEW: SEND_MAIL=true (default) sends real mail; false = preview only. Press a TEST button, then open\nhttp://localhost:1880/firepump/preview . \nThe PDF needs the pdfkit module (installed automatically on Deploy, needs internet once).\n\nSETUP\n1. Set the environment variables MAIL_TO (comma separated for many), SITE_NAME, CLIENT_NAME,\n   SEND_MAIL and SMTP_HOST (see .env.example). With Docker they are passed by docker-compose.\n2. Double-click the 'Send mail' node: enter the SMTP user id and password. Leave its 'To' field EMPTY\n   (MAIL_TO is used). Port 465 = secure ON. Port 587 = secure OFF (STARTTLS).\n3. Deploy, then press the TEST buttons 1 to 5 in order.\n\nALERTS: latest DB row is checked every 30 s. A mail is sent when an alert starts, changes level,\nrecovers, or is still active after REMIND_MIN minutes (0 = no reminders).\nCONFIRM_SAMPLES=2 means a value must stay abnormal for 2 readings (about 60 s).\n\nREPORT: every day 08:05 (Node-RED server time) for the previous 08:00 - 08:00 shift.\nChange the time in the 'Daily 08:05' node.\n\nLIMITS: edit the 'Limits' node (On Start tab). Keep them equal to the Grafana panel.",
+        "x": 200,
+        "y": 40,
+        "wires": []
+    },
+    {
+        "id": "fp_limits",
+        "type": "function",
+        "z": "fpalerttab0001",
+        "name": "Limits (edit here)",
+        "func": "return null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "// Same limits as the Grafana panel. Edit here, then Deploy.\n// below: alarm if value < limit     above: alarm if value > limit\nflow.set('limits', [\n  { key: 'inlet_pressure',    label: 'Water Inlet Pressure',  unit: 'bar', deadband: 0.1, critical_below: 3,  low_below: 5,    high_above: 8 },\n  { key: 'outlet_pressure',   label: 'Water Outlet Pressure', unit: 'bar', deadband: 0.1, critical_below: 3,  low_below: 5,    high_above: 8 },\n  { key: 'water_tank_level',  label: 'Water Tank Level',      unit: 'KL',  deadband: 1,   low_below: 384, overflow_above: 480 },\n  { key: 'diesel_tank_level', label: 'Diesel Tank Level',     unit: 'L',   deadband: 1,   low_below: 135, overflow_above: 180 },\n  { key: 'battery_voltage',   label: 'Battery Voltage',       unit: 'V',   deadband: 0.1, critical_below: 10, low_below: 11.5 }\n]);",
+        "finalize": "",
+        "libs": [],
+        "x": 520,
+        "y": 40,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "fpc_a",
+        "type": "comment",
+        "z": "fpalerttab0001",
+        "name": "1) LIVE ALERTS",
+        "info": "",
+        "x": 130,
+        "y": 100,
+        "wires": []
+    },
+    {
+        "id": "fp_tick",
+        "type": "inject",
+        "z": "fpalerttab0001",
+        "name": "Every 30 s",
+        "props": [],
+        "repeat": "30",
+        "crontab": "",
+        "once": true,
+        "onceDelay": "8",
+        "topic": "",
+        "x": 140,
+        "y": 140,
+        "wires": [
+            [
+                "fp_latest"
+            ]
+        ]
+    },
+    {
+        "id": "fp_latest",
+        "type": "postgresql",
+        "z": "fpalerttab0001",
+        "name": "Read latest row",
+        "query": "SELECT * FROM fire_pump_data ORDER BY ts DESC LIMIT 1;",
+        "postgreSQLConfig": "fp_cfg",
+        "split": false,
+        "rowsPerMsg": 1,
+        "outputs": 1,
+        "x": 350,
+        "y": 140,
+        "wires": [
+            [
+                "fp_check"
+            ]
+        ]
+    },
+    {
+        "id": "fp_check",
+        "type": "function",
+        "z": "fpalerttab0001",
+        "name": "Check limits",
+        "func": "const LIMITS = flow.get('limits') || [];\nconst test = msg.test === true;\nconst store = test ? 'alertTest' : 'alertLive';\nconst REMIND = Number(env.get('REMIND_MIN'));\nconst CONFIRM = test ? 1 : Math.max(1, Number(env.get('CONFIRM_SAMPLES')) || 2);\nconst STALE = Number(env.get('STALE_SEC')) || 120;\nconst SITE = env.get('SITE_NAME') || 'Fire Pump Station';\nconst now = Date.now();\nconst fmt = t => new Date(t + 330 * 60000).toISOString().slice(0, 19).replace('T', ' ') + ' IST';\n\nconst row = test ? msg.payload : (Array.isArray(msg.payload) ? msg.payload[0] : null);\nlet st = flow.get(store) || { items: {} };\n// TEST 2 / TEST 3 always start clean, so every press sends a mail\nif (test && (msg.payload.inlet_pressure !== 6 || msg.payload.battery_voltage !== 12.6)) st = { items: {} };\nconst events = [];\n\n// ---- data stopped? (live only)\nlet fresh = true;\nif (!test) {\n    const ts = row ? new Date(row.ts).getTime() : 0;\n    if (st.lastRowTs !== ts) { st.lastRowTs = ts; st.seenAt = now; }\n    else fresh = false;                       // same row as last time\n    const stale = !row || (now - st.seenAt) / 1000 > STALE;\n    if (stale && !st.stale) {\n        st.stale = true;\n        events.push({ type: 'NEW', label: 'Data Logging', state: 'NO DATA', value: 'no new reading for over ' + STALE + ' s' });\n    } else if (!stale && st.stale && fresh) {\n        st.stale = false;\n        events.push({ type: 'RECOVERED', label: 'Data Logging', state: 'NORMAL', value: 'readings are arriving again' });\n    }\n}\n\nfunction classify(v, c) {\n    if (c.critical_below !== undefined && v < c.critical_below) return 'CRITICAL';\n    if (c.low_below !== undefined && v < c.low_below) return 'LOW';\n    if (c.high_above !== undefined && v > c.high_above) return 'HIGH';\n    if (c.overflow_above !== undefined && v > c.overflow_above) return 'OVERFLOW';\n    return 'NORMAL';\n}\n\nif (row && fresh) {\n    for (const c of LIMITS) {\n        if (row[c.key] === null || row[c.key] === undefined) continue;\n        const v = Number(row[c.key]);\n        const it = st.items[c.key] || { state: 'NORMAL', cand: 'NORMAL', n: 0 };\n        let s = classify(v, c);\n        // deadband: stops repeated mails when a value hovers on the limit\n        if (it.state !== 'NORMAL' && s !== it.state &&\n            (classify(v - c.deadband, c) === it.state || classify(v + c.deadband, c) === it.state)) s = it.state;\n        if (s === it.state) { it.cand = s; it.n = 0; }\n        else {\n            it.n = (s === it.cand) ? it.n + 1 : 1;\n            it.cand = s;\n            if (it.n >= CONFIRM) {\n                const type = s === 'NORMAL' ? 'RECOVERED' : it.state === 'NORMAL' ? 'NEW' : 'CHANGED';\n                it.state = s; it.n = 0; it.since = s === 'NORMAL' ? null : now; it.mailed = now;\n                events.push({ type, label: c.label, state: s, value: v.toFixed(2) + ' ' + c.unit, key: c.key });\n            }\n        }\n        if (it.state !== 'NORMAL' && REMIND > 0 && now - it.mailed >= REMIND * 60000) {\n            it.mailed = now;\n            events.push({ type: 'REMINDER', label: c.label, state: it.state, value: v.toFixed(2) + ' ' + c.unit, key: c.key });\n        }\n        st.items[c.key] = it;\n    }\n}\nflow.set(store, st);\n\nconst active = LIMITS.filter(c => st.items[c.key] && st.items[c.key].state !== 'NORMAL');\nnode.status({ fill: active.length || st.stale ? 'red' : 'green', shape: 'dot',\n    text: (test ? 'TEST: ' : '') + (active.length ? active.length + ' active alert(s)' : st.stale ? 'no data' : 'all normal') });\nif (!events.length) return null;\n\nconst COLOR = { CRITICAL: '#b91c1c', LOW: '#a16207', HIGH: '#c2410c', OVERFLOW: '#6d28d9', NORMAL: '#15803d', 'NO DATA': '#475569' };\nconst ACTION = {\n    'inlet_pressure:CRITICAL': 'Immediately check the incoming water supply, suction valves and strainer.',\n    'inlet_pressure:LOW': 'Check the incoming water supply and confirm suction valves are fully open.',\n    'inlet_pressure:HIGH': 'Check the supply pressure and the pressure relief arrangement.',\n    'outlet_pressure:CRITICAL': 'Immediately check pump operation, delivery valves and the hydrant line for a major leak or open outlet.',\n    'outlet_pressure:LOW': 'Check the hydrant line for leakage and confirm the jockey pump is in AUTO.',\n    'outlet_pressure:HIGH': 'Check the pressure relief valve and pressure switch settings.',\n    'water_tank_level:LOW': 'Arrange tank refilling and check the inlet valve and float valve.',\n    'water_tank_level:OVERFLOW': 'Close or check the filling valve and float valve to stop overflow.',\n    'diesel_tank_level:LOW': 'Arrange diesel refilling so the diesel pump remains available.',\n    'diesel_tank_level:OVERFLOW': 'Stop filling and inspect the diesel tank area for spillage.',\n    'battery_voltage:CRITICAL': 'Immediately check the battery and charger. The diesel pump may fail to start.',\n    'battery_voltage:LOW': 'Check the battery charger supply, terminals and electrolyte level.'\n};\nconst limitText = e => {\n    const c = LIMITS.find(x => x.key === e.key);\n    if (!c) return 'New reading within ' + STALE + ' s';\n    const u = ' ' + c.unit;\n    if (e.state === 'CRITICAL') return 'Below ' + c.critical_below + u;\n    if (e.state === 'LOW') return 'Below ' + c.low_below + u;\n    if (e.state === 'HIGH') return 'Above ' + c.high_above + u;\n    if (e.state === 'OVERFLOW') return 'Above ' + c.overflow_above + u;\n    const upper = c.high_above !== undefined ? c.high_above : c.overflow_above;\n    return upper !== undefined ? 'Normal: ' + c.low_below + ' to ' + upper + u : 'Normal: ' + c.low_below + u + ' or more';\n};\nconst EVENT = { NEW: 'New alert', CHANGED: 'Level changed', REMINDER: 'Still active', RECOVERED: 'Back to normal' };\nconst bad = events.filter(e => e.type !== 'RECOVERED');\nconst top = bad.some(e => e.state === 'CRITICAL') ? 'CRITICAL' : bad.length ? 'WARNING' : 'RESTORED';\nconst names = (bad.length ? bad : events).map(e => e.label + ' ' + e.state);\nconst when = row && row.ts ? fmt(new Date(row.ts).getTime()) : fmt(now);\nconst BAND = { CRITICAL: '#b91c1c', WARNING: '#c2410c', RESTORED: '#15803d' }[top];\nconst HEAD = { CRITICAL: 'CRITICAL FIRE SYSTEM ALERT', WARNING: 'FIRE SYSTEM WARNING', RESTORED: 'PARAMETERS RESTORED TO NORMAL' }[top];\nconst INTRO = {\n    CRITICAL: `Our fire pump monitoring system has detected a <b>critical condition</b> at <b>${SITE}</b>. Immediate attention is requested, as it may affect fire protection readiness.`,\n    WARNING: `Our fire pump monitoring system has detected that one or more parameters at <b>${SITE}</b> have crossed the set threshold limit. Kindly arrange an inspection at the earliest.`,\n    RESTORED: `We are pleased to inform you that the parameter(s) listed below at <b>${SITE}</b> have returned from their alert condition.`\n}[top];\nconst th = 'align=\"left\" style=\"border:1px solid #cbd5e1;padding:8px;background:#f1f5f9;font-size:12px\"';\nconst td = 'style=\"border:1px solid #cbd5e1;padding:8px;font-size:13px\"';\nconst lines = events.map(e => `<tr><td ${td}><b>${e.label}</b><br><span style=\"color:#64748b;font-size:11px\">${EVENT[e.type]}</span></td><td ${td}><b style=\"color:${COLOR[e.state]}\">${e.value}</b></td><td ${td}>${limitText(e)}</td><td ${td}><b style=\"color:${COLOR[e.state]}\">${e.state}</b></td></tr>`).join('');\nconst actions = bad.map(e => `<li style=\"margin-bottom:4px\"><b>${e.label}:</b> ${ACTION[e.key + ':' + e.state] || 'Check the Node-RED service, database, network and power supply at site.'}</li>`).join('');\nconst still = active.map(c => `<li>${c.label}: <b>${st.items[c.key].state}</b> since ${fmt(st.items[c.key].since)}</li>`).join('');\nconst company = (env.get('COMPANY_NAME') || 'XYZ COMPANY');\n\nreturn {\n    to: env.get('MAIL_TO'),\n    topic: `${test ? '[TEST] ' : ''}[${top}] ${SITE}: ${names[0]}${names.length > 1 ? ' +' + (names.length - 1) + ' more' : ''}`,\n    plaintext: `${HEAD} - ${SITE}\\nReading time: ${when}\\n\\n` + events.map(e => `${e.label}: ${e.value} | Threshold: ${limitText(e)} | ${e.state}`).join('\\n') + `\\n\\n${company}`,\n    payload: `<div style=\"background:#f1f5f9;padding:16px;font-family:Arial,sans-serif;color:#1e293b\">\n<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:680px;margin:0 auto;background:#ffffff;border-collapse:collapse\">\n<tr><td style=\"background:${BAND};color:#ffffff;padding:18px 24px\"><div style=\"font-size:12px;letter-spacing:2px\">FIRE PUMP MONITORING SYSTEM</div><div style=\"font-size:21px;font-weight:bold;margin-top:4px\">${HEAD}</div></td></tr>\n<tr><td style=\"padding:22px 24px;font-size:14px;line-height:1.5\">\n<p>Dear ${env.get('CLIENT_NAME') || 'Sir / Madam'},</p>\n<p>${INTRO}</p>\n<p><b>Site:</b> ${SITE}<br><b>Reading time:</b> ${when}</p>\n<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse\"><tr><th ${th}>Parameter</th><th ${th}>Current value</th><th ${th}>Threshold limit</th><th ${th}>Status</th></tr>${lines}</table>\n${actions ? '<p style=\"margin-bottom:4px\"><b>Recommended action</b></p><ul style=\"margin-top:0;padding-left:18px\">' + actions + '</ul>' : ''}\n<p style=\"margin-bottom:4px\"><b>Alerts currently active</b></p><ul style=\"margin-top:0;padding-left:18px\">${still || '<li>None from the monitored sensor limits</li>'}</ul>\n<p>Regards,<br><b>Fire Safety Monitoring Team</b><br>${company}</p></td></tr>\n<tr><td style=\"background:#0f172a;color:#cbd5e1;padding:10px 24px;font-size:11px\">This is an automatically generated alert. Please verify the condition at site.</td></tr>\n</table></div>`\n};\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 580,
+        "y": 140,
+        "wires": [
+            [
+                "fp_gate"
+            ]
+        ]
+    },
+    {
+        "id": "fpc_t",
+        "type": "comment",
+        "z": "fpalerttab0001",
+        "name": "2) MANUAL TESTS (press the button on the left of each)",
+        "info": "",
+        "x": 240,
+        "y": 200,
+        "wires": []
+    },
+    {
+        "id": "fp_t1",
+        "type": "inject",
+        "z": "fpalerttab0001",
+        "name": "TEST 1: plain mail",
+        "props": [],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": "0.1",
+        "topic": "",
+        "x": 160,
+        "y": 240,
+        "wires": [
+            [
+                "fp_t1fn"
+            ]
+        ]
+    },
+    {
+        "id": "fp_t1fn",
+        "type": "function",
+        "z": "fpalerttab0001",
+        "name": "Simple test mail",
+        "func": "return {\n    to: env.get('MAIL_TO'),\n    topic: '[TEST] Node-RED mail check - ' + (env.get('SITE_NAME') || ''),\n    payload: 'SMTP is working. Sent at ' + new Date().toLocaleString('en-GB', { timeZone: 'Asia/Kolkata' })\n};",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 380,
+        "y": 240,
+        "wires": [
+            [
+                "fp_gate"
+            ]
+        ]
+    },
+    {
+        "id": "fp_t2",
+        "type": "inject",
+        "z": "fpalerttab0001",
+        "name": "TEST 2: low pressure + battery",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": "0.1",
+        "topic": "",
+        "payload": "{\"inlet_pressure\": 4.2, \"outlet_pressure\": 6.3, \"water_tank_level\": 450, \"diesel_tank_level\": 160, \"battery_voltage\": 11.0}",
+        "payloadType": "json",
+        "x": 180,
+        "y": 290,
+        "wires": [
+            [
+                "fp_mark"
+            ]
+        ]
+    },
+    {
+        "id": "fp_t3",
+        "type": "inject",
+        "z": "fpalerttab0001",
+        "name": "TEST 3: critical + overflow",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": "0.1",
+        "topic": "",
+        "payload": "{\"inlet_pressure\": 2.4, \"outlet_pressure\": 6.3, \"water_tank_level\": 490, \"diesel_tank_level\": 160, \"battery_voltage\": 9.6}",
+        "payloadType": "json",
+        "x": 180,
+        "y": 330,
+        "wires": [
+            [
+                "fp_mark"
+            ]
+        ]
+    },
+    {
+        "id": "fp_t4",
+        "type": "inject",
+        "z": "fpalerttab0001",
+        "name": "TEST 4: all normal (recovery)",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": "0.1",
+        "topic": "",
+        "payload": "{\"inlet_pressure\": 6, \"outlet_pressure\": 6.3, \"water_tank_level\": 450, \"diesel_tank_level\": 160, \"battery_voltage\": 12.6}",
+        "payloadType": "json",
+        "x": 180,
+        "y": 370,
+        "wires": [
+            [
+                "fp_mark"
+            ]
+        ]
+    },
+    {
+        "id": "fp_mark",
+        "type": "function",
+        "z": "fpalerttab0001",
+        "name": "Mark as test",
+        "func": "msg.test = true;\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 430,
+        "y": 330,
+        "wires": [
+            [
+                "fp_check"
+            ]
+        ]
+    },
+    {
+        "id": "fp_rst",
+        "type": "inject",
+        "z": "fpalerttab0001",
+        "name": "Reset alert memory",
+        "props": [],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": "0.1",
+        "topic": "",
+        "x": 160,
+        "y": 420,
+        "wires": [
+            [
+                "fp_rstfn"
+            ]
+        ]
+    },
+    {
+        "id": "fp_rstfn",
+        "type": "function",
+        "z": "fpalerttab0001",
+        "name": "Clear alert state",
+        "func": "flow.set('alertLive', null);\nflow.set('alertTest', null);\nnode.status({ fill: 'grey', shape: 'dot', text: 'cleared' });\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 390,
+        "y": 420,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "fpc_r",
+        "type": "comment",
+        "z": "fpalerttab0001",
+        "name": "3) DAILY REPORT",
+        "info": "",
+        "x": 130,
+        "y": 480,
+        "wires": []
+    },
+    {
+        "id": "fp_cron",
+        "type": "inject",
+        "z": "fpalerttab0001",
+        "name": "Daily 08:05",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "05 08 * * *",
+        "once": false,
+        "onceDelay": "0.1",
+        "topic": "",
+        "payload": "1",
+        "payloadType": "num",
+        "x": 150,
+        "y": 520,
+        "wires": [
+            [
+                "fp_date"
+            ]
+        ]
+    },
+    {
+        "id": "fp_t5",
+        "type": "inject",
+        "z": "fpalerttab0001",
+        "name": "TEST 5: yesterday report",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": "0.1",
+        "topic": "",
+        "payload": "1",
+        "payloadType": "num",
+        "x": 170,
+        "y": 560,
+        "wires": [
+            [
+                "fp_date"
+            ]
+        ]
+    },
+    {
+        "id": "fp_t6",
+        "type": "inject",
+        "z": "fpalerttab0001",
+        "name": "TEST 6: today so far",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": "0.1",
+        "topic": "",
+        "payload": "0",
+        "payloadType": "num",
+        "x": 160,
+        "y": 600,
+        "wires": [
+            [
+                "fp_date"
+            ]
+        ]
+    },
+    {
+        "id": "fp_t7",
+        "type": "inject",
+        "z": "fpalerttab0001",
+        "name": "TEST 7: report for my date",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": "0.1",
+        "topic": "",
+        "payload": "11-12-2026",
+        "payloadType": "str",
+        "x": 190,
+        "y": 640,
+        "wires": [
+            [
+                "fp_date"
+            ]
+        ]
+    },
+    {
+        "id": "fp_date",
+        "type": "function",
+        "z": "fpalerttab0001",
+        "name": "Pick report date",
+        "func": "// shift day runs 08:00 -> 08:00 IST (same as the simulator counters)\nconst ist = new Date(Date.now() + 330 * 60000);\nif (ist.getUTCHours() < 8) ist.setUTCDate(ist.getUTCDate() - 1);\nconst today = ist.toISOString().slice(0, 10);\nif (typeof msg.payload === 'string') {                 // a chosen date: DD-MM-YYYY\n    const m = msg.payload.trim().match(/^(\\d{2})-(\\d{2})-(\\d{4})$/);\n    if (!m) { node.error('Write the date as DD-MM-YYYY, for example 12-12-2026'); return null; }\n    msg.reportDate = `${m[3]}-${m[2]}-${m[1]}`;\n} else {                                               // 1 = yesterday, 0 = today\n    ist.setUTCDate(ist.getUTCDate() - Number(msg.payload));\n    msg.reportDate = ist.toISOString().slice(0, 10);\n}\nmsg.partial = msg.reportDate === today;\nmsg.params = [msg.reportDate];\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 400,
+        "y": 560,
+        "wires": [
+            [
+                "fp_day"
+            ]
+        ]
+    },
+    {
+        "id": "fp_day",
+        "type": "postgresql",
+        "z": "fpalerttab0001",
+        "name": "Read that day",
+        "query": "SELECT * FROM fire_pump_data WHERE shift_date = $1 ORDER BY ts;",
+        "postgreSQLConfig": "fp_cfg",
+        "split": false,
+        "rowsPerMsg": 1,
+        "outputs": 1,
+        "x": 590,
+        "y": 560,
+        "wires": [
+            [
+                "fp_build"
+            ]
+        ]
+    },
+    {
+        "id": "fp_build",
+        "type": "function",
+        "z": "fpalerttab0001",
+        "name": "Build report",
+        "func": "const rows = Array.isArray(msg.payload) ? msg.payload : [];\nconst LIMITS = flow.get('limits') || [];\nconst SITE = env.get('SITE_NAME') || 'Fire Pump Station';\nconst day = msg.reportDate.split('-').reverse().join('-');\nconst title = `${SITE} - ${msg.partial ? 'Report so far' : 'Daily Report'} ${day}`;\nconst out = { to: env.get('MAIL_TO'), topic: title };\n\nif (!rows.length) {\n    out.topic += ' (NO DATA)';\n    out.payload = `<p><b>No readings were recorded</b> for the shift starting ${day} 08:00. Please check Node-RED and the database.</p>`;\n    return out;\n}\n\nconst TICK = 30;                                  // seconds between readings\nconst ms = r => new Date(r.ts).getTime();\nconst ist = t => new Date(t + 330 * 60000).toISOString().replace('T', ' ').slice(0, 19);\nconst dur = sec => { const m = Math.round(sec / 60); return m >= 60 ? Math.floor(m / 60) + 'h ' + (m % 60) + 'm' : m + 'm'; };\nconst classify = (v, c) =>\n    c.critical_below !== undefined && v < c.critical_below ? 'CRITICAL' :\n        c.low_below !== undefined && v < c.low_below ? 'LOW' :\n            c.high_above !== undefined && v > c.high_above ? 'HIGH' :\n                c.overflow_above !== undefined && v > c.overflow_above ? 'OVERFLOW' : 'NORMAL';\n\nconst td = 'style=\"border:1px solid #cbd5e1;padding:6px 10px\"';\nconst table = (head, body) => `<table style=\"border-collapse:collapse;margin-bottom:14px\"><tr style=\"background:#e8f1ff\">${head.map(h => `<th ${td}>${h}</th>`).join('')}</tr>${body.map(r => `<tr>${r.map(c => `<td ${td}>${c}</td>`).join('')}</tr>`).join('')}</table>`;\n\n// ---- readings summary + alert periods\nconst summary = [], periods = [];\nfor (const c of LIMITS) {\n    const vals = rows.map(r => Number(r[c.key]));\n    let abnormal = 0, cur = null;\n    const close = () => { if (cur && cur.n >= 2) periods.push(cur); cur = null; };\n    rows.forEach((r, i) => {\n        const v = vals[i], s = classify(v, c);\n        if (s !== 'NORMAL') abnormal++;\n        if (cur && (cur.state !== s || ms(r) - cur.end > 3 * TICK * 1000)) close();\n        if (s === 'NORMAL') return;\n        if (!cur) cur = { c, state: s, start: ms(r), end: ms(r), n: 0, worst: v };\n        cur.end = ms(r); cur.n++;\n        cur.worst = (s === 'LOW' || s === 'CRITICAL') ? Math.min(cur.worst, v) : Math.max(cur.worst, v);\n    });\n    close();\n    const f = x => x.toFixed(2) + ' ' + c.unit;\n    summary.push([c.label, f(Math.min(...vals)), f(vals.reduce((a, b) => a + b, 0) / vals.length), f(Math.max(...vals)), f(vals[vals.length - 1]), abnormal ? dur(abnormal * TICK) : '-']);\n}\nperiods.sort((a, b) => a.start - b.start);\n\n// ---- pumps (counters in the last row are the totals of the shift)\nconst last = rows[rows.length - 1];\nconst pumps = [['main_pump1', 'Main Pump 1 (Electric)'], ['main_pump2', 'Main Pump 2 (Diesel)'], ['jockey_pump3', 'Jockey Pump J3'], ['jockey_pump4', 'Jockey Pump J4']]\n    .map(([k, n]) => [n, Number(last[k + '_on_count']), dur(Number(last[k + '_on_time_min']) * 60)]);\n\n// ---- data coverage\nconst startMs = Date.parse(msg.reportDate + 'T08:00:00+05:30');\nconst span = msg.partial ? Math.max(TICK, (Date.now() - startMs) / 1000) : 86400;\nconst cover = Math.min(100, Math.round(rows.length * TICK / span * 100));\n\nconst shown = periods.slice(-50);\nconst dm = t => { const x = ist(t); return x.slice(8, 10) + '-' + x.slice(5, 7) + x.slice(10); };\nconst limitOf = (c, state) => state === 'CRITICAL' ? '< ' + c.critical_below : state === 'LOW' ? '< ' + c.low_below : state === 'HIGH' ? '> ' + c.high_above : '> ' + c.overflow_above;\nconst range = c => { const hi = c.high_above !== undefined ? c.high_above : c.overflow_above; return hi !== undefined ? c.low_below + ' - ' + hi : 'min ' + c.low_below; };\n\n// graph points: 5-minute blocks, keeping any out-of-limit reading so short faults stay visible\nconst series = LIMITS.map(c => {\n    const pts = [];\n    for (let i = 0; i < rows.length; i += 10) {\n        const part = rows.slice(i, i + 10), v = part.map(r => Number(r[c.key]));\n        const out2 = v.filter(x => classify(x, c) !== 'NORMAL');\n        pts.push([ms(part[0]), out2.length ? out2[0] : v.reduce((a, b) => a + b, 0) / v.length]);\n    }\n    return { label: c.label, unit: c.unit, pts, limits: [c.critical_below, c.low_below, c.high_above, c.overflow_above].filter(x => x !== undefined) };\n});\n\nconst nCrit = periods.filter(p => p.state === 'CRITICAL').length;\nconst overall = nCrit ? 'ATTENTION REQUIRED' : periods.length ? 'REVIEW ADVISED' : cover < 95 ? 'DATA INCOMPLETE' : 'NORMAL';\nconst colour = { 'ATTENTION REQUIRED': '#b91c1c', 'REVIEW ADVISED': '#c2410c', 'DATA INCOMPLETE': '#475569', NORMAL: '#15803d' }[overall];\nconst starts = pumps.reduce((a, p) => a + p[1], 0);\n\nconst notes = [];\nnotes.push(periods.length ? `${periods.length} alert period(s) were recorded, of which ${nCrit} critical.` : 'All monitored parameters remained within their threshold limits in the readings received.');\nLIMITS.forEach(c => { const list = periods.filter(p => p.c.key === c.key); if (list.length) notes.push(`${c.label}: ${list.length} excursion(s), total about ${dur(list.reduce((a, p) => a + p.n * TICK, 0))}.`); });\nconst mainStarts = pumps[0][1] + pumps[1][1];\nnotes.push(mainStarts ? `Main pumps started ${mainStarts} time(s). Please confirm the reason (fire drill, test run or actual demand).` : 'No main pump starts were counted.');\nif (pumps[2][1] + pumps[3][1] > 40) notes.push('Jockey pumps started frequently. Please check the hydrant network for leakage.');\nif (cover < 95) notes.push(`Data coverage was only ${cover}%. Conditions during the missing time are not known.`);\n\nconst company = (env.get('COMPANY_NAME') || 'XYZ COMPANY'), client = env.get('CLIENT_NAME') || 'Sir / Madam';\nout.report = {\n    title, site: SITE, company, client, day, partial: msg.partial, date: msg.reportDate,\n    period: dm(ms(rows[0])) + ' to ' + dm(ms(last)) + ' IST', generated: ist(Date.now()) + ' IST',\n    readings: rows.length, cover, pumps, starts, overall, colour, nCrit, notes, series, total: periods.length,\n    summary: LIMITS.map((c, i) => [summary[i][0], range(c) + ' ' + c.unit, ...summary[i].slice(1)]),\n    periods: shown.map(p => [dm(p.start), dm(p.end), p.c.label, p.state, limitOf(p.c, p.state) + ' ' + p.c.unit, p.worst.toFixed(2) + ' ' + p.c.unit])\n};\n\nconst tile = (n, l, col) => `<td align=\"center\" style=\"border:1px solid #e2e8f0;padding:12px\"><div style=\"font-size:22px;font-weight:bold;color:${col || '#0f172a'}\">${n}</div><div style=\"font-size:11px;color:#64748b\">${l}</div></td>`;\nout.plaintext = `${title}\\nStatus: ${overall}\\n` + notes.join('\\n') + `\\n\\nDetailed report attached.\\n${company}`;\nout.payload = `<div style=\"background:#f1f5f9;padding:16px;font-family:Arial,sans-serif;color:#1e293b\">\n<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:680px;margin:0 auto;background:#ffffff;border-collapse:collapse\">\n<tr><td style=\"background:#7f1d1d;color:#ffffff;padding:18px 24px\"><div style=\"font-size:12px;letter-spacing:2px\">FIRE PUMP MONITORING SYSTEM</div><div style=\"font-size:21px;font-weight:bold;margin-top:4px\">${msg.partial ? 'Status Report (day in progress)' : 'Daily Monitoring Report'} - ${day}</div></td></tr>\n<tr><td style=\"padding:22px 24px;font-size:14px;line-height:1.5\">\n<p>Dear ${client},</p>\n<p>Greetings. Please find attached the fire pump monitoring report for <b>${SITE}</b> covering ${out.report.period}.</p>\n<p>Overall status: <b style=\"color:${colour}\">${overall}</b></p>\n<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse\"><tr>${tile(periods.length, 'Alert periods', periods.length ? '#c2410c' : '#15803d')}${tile(nCrit, 'Critical', nCrit ? '#b91c1c' : '#15803d')}${tile(starts, 'Pump starts')}${tile(cover + '%', 'Data coverage')}</tr></table>\n<p style=\"margin-bottom:4px\"><b>Key observations</b></p><ul style=\"margin-top:0;padding-left:18px\">${notes.map(n => '<li>' + n + '</li>').join('')}</ul>\n<p>The attached PDF gives pump operation, sensor readings against threshold limits, trend graphs and the alert log. All readings are also attached as a CSV file.</p>\n<p>Kindly let us know if you need any clarification.</p>\n<p>Regards,<br><b>Fire Safety Monitoring Team</b><br>${company}</p></td></tr>\n<tr><td style=\"background:#0f172a;color:#cbd5e1;padding:10px 24px;font-size:11px\">This report is generated automatically from sensor data. It does not replace physical inspection and testing.</td></tr>\n</table></div>`;\n\n// ---- CSV attachment\nconst cols = Object.keys(last).filter(k => k !== 'id' && k !== 'ts' && k !== 'shift_date');\nconst csv = ['time_ist,' + cols.join(',')].concat(rows.map(r => ist(ms(r)) + ',' + cols.map(k => r[k]).join(','))).join('\\r\\n');\nout.attachments = [{ filename: `firepump_${msg.reportDate}.csv`, content: csv, contentType: 'text/csv' }];\nnode.status({ fill: 'green', shape: 'dot', text: `${day}: ${rows.length} rows, ${periods.length} alert periods` });\nreturn out;\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 25,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 770,
+        "y": 560,
+        "wires": [
+            [
+                "fp_pdf"
+            ]
+        ]
+    },
+    {
+        "id": "fpc_e",
+        "type": "comment",
+        "z": "fpalerttab0001",
+        "name": "4) RETRY / ERRORS",
+        "info": "",
+        "x": 140,
+        "y": 690,
+        "wires": []
+    },
+    {
+        "id": "fp_cmail",
+        "type": "catch",
+        "z": "fpalerttab0001",
+        "name": "Mail failed",
+        "scope": [
+            "fp_mail"
+        ],
+        "uncaught": false,
+        "x": 140,
+        "y": 730,
+        "wires": [
+            [
+                "fp_retry"
+            ]
+        ]
+    },
+    {
+        "id": "fp_retry",
+        "type": "function",
+        "z": "fpalerttab0001",
+        "name": "Retry for 30 min",
+        "func": "msg.retry = (msg.retry || 0) + 1;\nif (msg.retry > 30) { node.warn('Mail dropped after 30 retries: ' + msg.topic); return null; }\ndelete msg.error;\nnode.status({ fill: 'yellow', shape: 'ring', text: 'retry ' + msg.retry + ' in 60 s' });\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 360,
+        "y": 730,
+        "wires": [
+            [
+                "fp_delay"
+            ]
+        ]
+    },
+    {
+        "id": "fp_delay",
+        "type": "delay",
+        "z": "fpalerttab0001",
+        "name": "Wait 60 s",
+        "pauseType": "delay",
+        "timeout": "60",
+        "timeoutUnits": "seconds",
+        "rate": "1",
+        "nbRateUnits": "1",
+        "rateUnits": "second",
+        "randomFirst": "1",
+        "randomLast": "5",
+        "randomUnits": "seconds",
+        "drop": false,
+        "allowrate": false,
+        "outputs": 1,
+        "x": 570,
+        "y": 730,
+        "wires": [
+            [
+                "32f0faec24d2bda2"
+            ]
+        ]
+    },
+    {
+        "id": "fp_cdb",
+        "type": "catch",
+        "z": "fpalerttab0001",
+        "name": "DB failed",
+        "scope": [
+            "fp_latest",
+            "fp_day"
+        ],
+        "uncaught": false,
+        "x": 140,
+        "y": 780,
+        "wires": [
+            [
+                "fp_dbmail"
+            ]
+        ]
+    },
+    {
+        "id": "fp_dbmail",
+        "type": "function",
+        "z": "fpalerttab0001",
+        "name": "DB error mail (max 1/hour)",
+        "func": "const last = flow.get('dbMailAt') || 0;\nif (Date.now() - last < 3600000) return null;\nflow.set('dbMailAt', Date.now());\nreturn {\n    to: env.get('MAIL_TO'),\n    topic: '[CRITICAL] ' + (env.get('SITE_NAME') || '') + ': database error - monitoring affected',\n    payload: 'Node-RED could not read the fire pump database: ' + msg.error.message\n};",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 390,
+        "y": 780,
+        "wires": [
+            [
+                "fp_gate"
+            ]
+        ]
+    },
+    {
+        "id": "fp_pdf",
+        "type": "function",
+        "z": "fpalerttab0001",
+        "name": "Make PDF",
+        "func": "const r = msg.report;\nif (!r) return msg;                               // \"no data\" mail has no PDF\n\nconst doc = new PDFDocument({ size: 'A4', margins: { top: 40, left: 40, right: 40, bottom: 50 }, bufferPages: true });\nconst chunks = [];\ndoc.on('data', c => chunks.push(c));\nconst finished = new Promise((ok, fail) => { doc.on('end', ok); doc.on('error', fail); });\nconst L = 40, W = doc.page.width - 80, H = doc.page.height;\nconst RED = '#7f1d1d', INK = '#1e293b', GREY = '#64748b';\nconst text = (t, x, y, size, colour, bold, opt) => doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(size).fillColor(colour).text(String(t), x, y, opt);\n\nfunction flame(x, y, k) {\n    doc.save().translate(x, y).scale(k);\n    doc.path('M12 2 C12 2 5 8.5 5 14.5 A7 7 0 0 0 19 14.5 C19 11.5 17.5 9.5 16.5 8.5 C16.5 10.5 15.5 11.5 14.5 11.5 C14.5 8 13 4.5 12 2 Z').fill('#ef4444');\n    doc.path('M12 22 C9.8 22 8 20.2 8 18 C8 15.5 10 14 12 12 C14 14 16 15.5 16 18 C16 20.2 14.2 22 12 22 Z').fill('#fbbf24');\n    doc.restore();\n}\nfunction need(h) { if (doc.y + h > H - 55) { doc.addPage(); doc.y = 40; } }\nfunction heading(t, room) {\n    need(room || 70);\n    const y = doc.y + 12;\n    doc.rect(L, y, 4, 14).fill(RED);\n    text(t.toUpperCase(), L + 11, y + 2, 11.5, RED, true);\n    doc.x = L; doc.y = y + 22;\n}\nfunction table(head, body, widths, colourCol) {\n    const line = (cells, isHead, n) => {\n        doc.font(isHead ? 'Helvetica-Bold' : 'Helvetica').fontSize(8.5);\n        const h = Math.max(...cells.map((c, i) => doc.heightOfString(String(c), { width: W * widths[i] - 10 }))) + 10;\n        if (doc.y + h > H - 55) { doc.addPage(); doc.y = 40; if (!isHead) line(head, true); }\n        const y = doc.y;\n        let x = L;\n        doc.rect(L, y, W, h).fill(isHead ? '#1e293b' : n % 2 ? '#f8fafc' : '#ffffff');\n        cells.forEach((c, i) => {\n            const w = W * widths[i];\n            let col = isHead ? '#ffffff' : INK, bold = isHead;\n            if (!isHead && i === colourCol) { bold = true; col = { CRITICAL: '#b91c1c', LOW: '#a16207', HIGH: '#c2410c', OVERFLOW: '#6d28d9' }[c] || INK; }\n            text(c, x + 5, y + 5, 8.5, col, bold, { width: w - 10 });\n            x += w;\n        });\n        doc.moveTo(L, y + h).lineTo(L + W, y + h).lineWidth(0.5).stroke('#cbd5e1');\n        doc.x = L; doc.y = y + h;\n    };\n    line(head, true);\n    body.forEach((row, n) => line(row, false, n));\n}\nfunction chart(s) {\n    need(128);\n    const y0 = doc.y, x = L + 34, w = W - 40, y = y0 + 16, h = 82;\n    text(s.label + ' (' + s.unit + ')', L, y0, 9, INK, true);\n    text('dashed line = threshold limit', L, y0 + 1, 7.5, GREY, false, { width: W, align: 'right' });\n    const all = s.pts.map(p => p[1]).concat(s.limits);\n    let lo = Math.min(...all), hi = Math.max(...all);\n    const pad = (hi - lo) * 0.1 || 1; lo -= pad; hi += pad;\n    const t0 = s.pts[0][0], t1 = s.pts[s.pts.length - 1][0] || t0 + 1;\n    const X = t => x + (t1 === t0 ? 0 : (t - t0) / (t1 - t0)) * w, Y = v => y + h - (v - lo) / (hi - lo) * h;\n    doc.rect(x, y, w, h).lineWidth(0.5).stroke('#cbd5e1');\n    s.limits.forEach(v => {\n        doc.moveTo(x, Y(v)).lineTo(x + w, Y(v)).dash(3, { space: 3 }).lineWidth(0.8).stroke('#dc2626').undash();\n        text(v, L, Y(v) - 3, 7, '#dc2626', false, { width: 30, align: 'right' });\n    });\n    s.pts.forEach((p, i) => {\n        const gap = i && p[0] - s.pts[i - 1][0] > 900000;          // leave a break where data is missing\n        if (!i || gap) doc.moveTo(X(p[0]), Y(p[1])); else doc.lineTo(X(p[0]), Y(p[1]));\n    });\n    doc.lineWidth(1).stroke('#1d4ed8');\n    const clock = t => new Date(t + 330 * 60000).toISOString().slice(11, 16);\n    for (let i = 0; i <= 4; i++) { const t = t0 + (t1 - t0) * i / 4; text(clock(t), X(t) - 15, y + h + 3, 7, GREY, false, { width: 30, align: 'center' }); }\n    doc.x = L; doc.y = y + h + 16;\n}\n\n// ---- cover band\ndoc.rect(0, 0, doc.page.width, 92).fill(RED);\nflame(L, 22, 2);\ntext('FIRE PUMP MONITORING REPORT', L + 58, 27, 18, '#ffffff', true);\ntext((r.partial ? 'Status report (day in progress)' : 'Daily report') + '  |  ' + r.day, L + 58, 52, 10.5, '#fecaca');\ntext(r.company, L, 70, 9, '#ffffff', true, { width: W, align: 'right' });\n\n// ---- details + status\nconst info = [['Site', r.site], ['Client', r.client], ['Period', r.period], ['Generated', r.generated], ['Readings', r.readings + ' (coverage ' + r.cover + '%)']];\ninfo.forEach(([k, v], i) => { text(k, L, 108 + i * 15, 9, GREY); text(v, L + 65, 108 + i * 15, 9, INK, true, { width: 270 }); });\ndoc.roundedRect(L + W - 165, 108, 165, 70, 6).fill(r.colour);\ntext('OVERALL STATUS', L + W - 165, 122, 8.5, '#ffffff', false, { width: 165, align: 'center' });\ntext(r.overall, L + W - 165, 143, r.overall.length > 14 ? 12 : 15, '#ffffff', true, { width: 165, align: 'center' });\n\nconst tiles = [['Alert periods', r.total], ['Critical', r.nCrit], ['Pump starts', r.starts], ['Data coverage', r.cover + '%']];\nconst tw = (W - 30) / 4;\ntiles.forEach(([k, v], i) => {\n    const x = L + i * (tw + 10);\n    doc.roundedRect(x, 192, tw, 50, 5).lineWidth(0.8).stroke('#cbd5e1');\n    text(v, x, 201, 18, INK, true, { width: tw, align: 'center' });\n    text(k, x, 225, 8, GREY, false, { width: tw, align: 'center' });\n});\ndoc.x = L; doc.y = 248;\n\nheading('Observations');\nr.notes.forEach(n => { text('•  ' + n, L, doc.y, 9.5, INK, false, { width: W }); doc.moveDown(0.25); });\nheading('Pump operation', 120);\ntable(['Pump', 'Starts', 'Run time'], r.pumps, [0.5, 0.2, 0.3]);\nheading('Sensor readings against threshold limits', 140);\ntable(['Parameter', 'Normal limit', 'Min', 'Average', 'Max', 'Closing', 'Time in alert'], r.summary, [0.22, 0.17, 0.12, 0.12, 0.12, 0.12, 0.13]);\nheading('Alert log' + (r.total > r.periods.length ? ' (latest ' + r.periods.length + ' of ' + r.total + ')' : ''), 90);\nif (r.periods.length) table(['From', 'To', 'Parameter', 'Status', 'Threshold', 'Worst value'], r.periods, [0.15, 0.15, 0.25, 0.14, 0.15, 0.16], 3);\nelse text('No alert periods in the readings received.', L, doc.y, 9.5, '#15803d', true);\n\nheading('Trend graphs', 160);\nr.series.forEach(chart);\n\nneed(100);\ndoc.y += 40;\nconst sy = doc.y;\n[['Prepared by', L], ['Verified by (Client)', L + W - 190]].forEach(([k, x]) => {\n    doc.moveTo(x, sy).lineTo(x + 190, sy).lineWidth(0.8).stroke(GREY);\n    text(k + ' - name, signature, date', x, sy + 5, 8.5, GREY);\n});\n\nconst pages = doc.bufferedPageRange();\nfor (let i = 0; i < pages.count; i++) {\n    doc.switchToPage(i);\n    doc.page.margins.bottom = 0;\n    doc.moveTo(L, H - 40).lineTo(L + W, H - 40).lineWidth(0.8).stroke(RED);\n    text(r.site + '  |  Automatically generated; does not replace physical inspection', L, H - 32, 7.5, GREY, false, { lineBreak: false });\n    text('Page ' + (i + 1) + ' of ' + pages.count, L, H - 32, 7.5, GREY, false, { width: W, align: 'right' });\n}\ndoc.end();\nawait finished;\nmsg.attachments = [{ filename: 'firepump_report_' + r.date + '.pdf', content: Buffer.concat(chunks), contentType: 'application/pdf' }, ...msg.attachments];\nreturn msg;\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [
+            {
+                "var": "PDFDocument",
+                "module": "pdfkit"
+            }
+        ],
+        "x": 950,
+        "y": 560,
+        "wires": [
+            [
+                "fp_gate"
+            ]
+        ]
+    },
+    {
+        "id": "fp_gate",
+        "type": "function",
+        "z": "fpalerttab0001",
+        "name": "Save preview / send",
+        "func": "const item = { topic: msg.topic, to: msg.to, html: String(msg.payload), at: new Date().toLocaleString('en-GB', { timeZone: 'Asia/Kolkata' }),\n    files: (msg.attachments || []).map(a => a.filename) };\nconst pdf = (msg.attachments || []).find(a => a.contentType === 'application/pdf');\nif (msg.report !== undefined || pdf || /Report/.test(msg.topic)) {\n    flow.set('pvReport', item);\n    flow.set('pvPdf', pdf ? { name: pdf.filename, data: pdf.content } : null);\n} else {\n    flow.set('pvAlerts', [item, ...(flow.get('pvAlerts') || [])].slice(0, 10));\n}\nconst send = String(env.get('SEND_MAIL')) === 'true';\nnode.status({ fill: send ? 'green' : 'blue', shape: 'dot', text: send ? 'sent to mail node' : 'PREVIEW only (not sent)' });\nreturn send ? msg : null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 850,
+        "y": 330,
+        "wires": [
+            [
+                "32f0faec24d2bda2"
+            ]
+        ]
+    },
+    {
+        "id": "fpc_p",
+        "type": "comment",
+        "z": "fpalerttab0001",
+        "name": "5) PREVIEW IN BROWSER: http://localhost:1880/firepump/preview",
+        "info": "Shows the last 10 alert mails and the last report. SEND_MAIL=false means nothing is emailed.",
+        "x": 260,
+        "y": 830,
+        "wires": []
+    },
+    {
+        "id": "fp_h1",
+        "type": "http in",
+        "z": "fpalerttab0001",
+        "name": "",
+        "url": "/firepump/preview",
+        "method": "get",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 180,
+        "y": 870,
+        "wires": [
+            [
+                "fp_page"
+            ]
+        ]
+    },
+    {
+        "id": "fp_page",
+        "type": "function",
+        "z": "fpalerttab0001",
+        "name": "Build preview page",
+        "func": "const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst box = m => `<div style=\"border:1px solid #cbd5e1;border-radius:8px;margin:12px 0;background:#fff\">\n<div style=\"padding:10px 14px;background:#f1f5f9;font-size:13px\"><b>Subject:</b> ${esc(m.topic)}<br><b>To:</b> ${esc(m.to)} &nbsp; <b>Created:</b> ${m.at}${m.files.length ? '<br><b>Attachments:</b> ' + esc(m.files.join(', ')) : ''}</div>\n<div style=\"padding:14px;overflow-x:auto\">${m.html}</div></div>`;\nconst alerts = flow.get('pvAlerts') || [], report = flow.get('pvReport'), pdf = flow.get('pvPdf');\nconst live = String(env.get('SEND_MAIL')) === 'true';\nmsg.payload = `<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>Fire pump mail preview</title></head>\n<body style=\"font-family:Arial,sans-serif;max-width:860px;margin:20px auto;padding:0 12px;background:#f8fafc\">\n<h1>Mail preview</h1><p>${live ? 'SEND_MAIL is ON: mails are also being sent.' : 'SEND_MAIL is OFF: nothing is emailed.'} Refresh this page after pressing a TEST button.</p>\n<h2>Daily report</h2>${pdf ? '<p><a href=\"report.pdf\" target=\"_blank\">Open the report PDF</a></p>' : ''}${report ? box(report) : '<p>None yet. Press TEST 5 or TEST 6.</p>'}\n<h2>Alert mails (newest first)</h2>${alerts.length ? alerts.map(box).join('') : '<p>None yet. Press TEST 2.</p>'}\n</body></html>`;\nmsg.headers = { 'content-type': 'text/html; charset=utf-8' };\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 430,
+        "y": 870,
+        "wires": [
+            [
+                "fp_res1"
+            ]
+        ]
+    },
+    {
+        "id": "fp_res1",
+        "type": "http response",
+        "z": "fpalerttab0001",
+        "name": "",
+        "statusCode": "",
+        "headers": {},
+        "x": 660,
+        "y": 870,
+        "wires": []
+    },
+    {
+        "id": "fp_h2",
+        "type": "http in",
+        "z": "fpalerttab0001",
+        "name": "",
+        "url": "/firepump/report.pdf",
+        "method": "get",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 180,
+        "y": 920,
+        "wires": [
+            [
+                "fp_getpdf"
+            ]
+        ]
+    },
+    {
+        "id": "fp_getpdf",
+        "type": "function",
+        "z": "fpalerttab0001",
+        "name": "Get last PDF",
+        "func": "const p = flow.get('pvPdf');\nif (!p) { msg.statusCode = 404; msg.payload = 'No report yet. Press TEST 5 or TEST 6.'; return msg; }\nmsg.payload = p.data;\nmsg.headers = { 'content-type': 'application/pdf', 'content-disposition': 'inline; filename=\"' + p.name + '\"' };\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 420,
+        "y": 920,
+        "wires": [
+            [
+                "fp_res2"
+            ]
+        ]
+    },
+    {
+        "id": "fp_res2",
+        "type": "http response",
+        "z": "fpalerttab0001",
+        "name": "",
+        "statusCode": "",
+        "headers": {},
+        "x": 660,
+        "y": 920,
+        "wires": []
+    },
+    {
+        "id": "32f0faec24d2bda2",
+        "type": "e-mail",
+        "z": "fpalerttab0001",
+        "server": "${SMTP_HOST}",
+        "port": "587",
+        "authtype": "BASIC",
+        "saslformat": true,
+        "token": "oauth2Response.access_token",
+        "secure": false,
+        "tls": false,
+        "name": "Send mail",
+        "dname": "",
+        "x": 1175,
+        "y": 399,
+        "wires": []
+    },
+    {
+        "id": "fp_cfg",
+        "type": "postgreSQLConfig",
+        "name": "fire_pump_db",
+        "host": "PG_HOST",
+        "hostFieldType": "env",
+        "port": "PG_PORT",
+        "portFieldType": "env",
+        "database": "PG_DATABASE",
+        "databaseFieldType": "env",
+        "ssl": "false",
+        "sslFieldType": "bool",
+        "applicationName": "node-red-fire-pump",
+        "applicationNameType": "str",
+        "max": "10",
+        "maxFieldType": "num",
+        "idle": "1000",
+        "idleFieldType": "num",
+        "connectionTimeout": "10000",
+        "connectionTimeoutFieldType": "num",
+        "user": "PG_USER",
+        "userFieldType": "env",
+        "password": "PG_PASSWORD",
+        "passwordFieldType": "env"
+    },
+    {
+        "id": "85ca1d60242e5e6e",
+        "type": "global-config",
+        "env": [],
+        "modules": {
+            "node-red-contrib-postgresql": "0.15.4",
+            "node-red-node-email": "5.2.5"
+        }
+    }
+]

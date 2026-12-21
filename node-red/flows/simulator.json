@@ -1,0 +1,262 @@
+[
+    {
+        "id": "bbd131240e8d23a8",
+        "type": "tab",
+        "label": "Demo data simulator",
+        "disabled": false,
+        "info": "Generates realistic demo readings every 30 s and inserts them into fire_pump_data.\nReplace this tab with your real data source (PLC / Modbus / MQTT) that INSERTs rows in the same format.",
+        "env": []
+    },
+    {
+        "id": "4809e59f75dbb614",
+        "type": "inject",
+        "z": "bbd131240e8d23a8",
+        "name": "On deploy: restore",
+        "props": [],
+        "repeat": "",
+        "crontab": "",
+        "once": true,
+        "onceDelay": "1",
+        "topic": "",
+        "x": 170,
+        "y": 100,
+        "wires": [
+            [
+                "bbe1ed335a43836a"
+            ]
+        ]
+    },
+    {
+        "id": "bbe1ed335a43836a",
+        "type": "postgresql",
+        "z": "bbd131240e8d23a8",
+        "name": "Read last row",
+        "query": "SELECT *, shift_date::text AS shift_txt FROM fire_pump_data ORDER BY ts DESC LIMIT 1;",
+        "postgreSQLConfig": "fp_cfg",
+        "split": false,
+        "rowsPerMsg": 1,
+        "outputs": 1,
+        "x": 390,
+        "y": 100,
+        "wires": [
+            [
+                "f577931690c0afd8"
+            ]
+        ]
+    },
+    {
+        "id": "f577931690c0afd8",
+        "type": "function",
+        "z": "bbd131240e8d23a8",
+        "name": "Restore state",
+        "func": "// Restores simulator state from the last DB row after a Node-RED restart,\n// so values continue smoothly and the shift counters are not lost.\nconst row = Array.isArray(msg.payload) ? msg.payload[0] : null;\nif (!row) {\n    node.status({ fill: 'grey', shape: 'ring', text: 'No previous data - starting fresh' });\n    flow.set('sim', null);\n    return null;\n}\nconst PUMPS = ['main_pump1', 'main_pump2', 'jockey_pump3', 'jockey_pump4'];\nconst num = v => Number(v);\n\nconst shiftDate = d => {\n    const ist = new Date(d.getTime() + 330 * 60000);\n    if (ist.getUTCHours() < 8) ist.setUTCDate(ist.getUTCDate() - 1);\n    return ist.toISOString().slice(0, 10);\n};\nconst sameShift = row.shift_txt === shiftDate(new Date());\n\nconst st = {\n    sensors: {\n        inlet:   { v: num(row.inlet_pressure),  target: num(row.inlet_pressure),  hold: 0 },\n        outlet:  { v: num(row.outlet_pressure), target: num(row.outlet_pressure), hold: 0 },\n        battery: { v: num(row.battery_voltage), target: num(row.battery_voltage), hold: 0 }\n    },\n    water:  { v: num(row.water_tank_level),  refill: false, top: 475 },\n    diesel: { v: num(row.diesel_tank_level), refill: false, top: 176 },\n    pumps:  {},\n    daily:  { shift: shiftDate(new Date()) },\n    events: { inletLow: 0, batteryLow: 0, batteryCrit: 0 },\n    lastTs: Date.now()\n};\nfor (const p of PUMPS) {\n    st.pumps[p] = { s: num(row[p + '_status']), left: 2 + Math.floor(Math.random() * 6) };\n    st.daily[p] = sameShift\n        ? { count: num(row[p + '_on_count']), time: num(row[p + '_on_time_min']) }\n        : { count: 0, time: 0 };\n}\nflow.set('sim', st);\nnode.status({ fill: 'blue', shape: 'dot', text: 'Restored from ' + new Date(row.ts).toLocaleString() });\nreturn null;\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 590,
+        "y": 100,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "9bcdadddc0951acb",
+        "type": "inject",
+        "z": "bbd131240e8d23a8",
+        "name": "Every 30 s",
+        "props": [],
+        "repeat": "30",
+        "crontab": "",
+        "once": true,
+        "onceDelay": "5",
+        "topic": "",
+        "x": 160,
+        "y": 180,
+        "wires": [
+            [
+                "24b109aa7b12ce0b"
+            ]
+        ]
+    },
+    {
+        "id": "24b109aa7b12ce0b",
+        "type": "function",
+        "z": "bbd131240e8d23a8",
+        "name": "Simulate sensors + pumps",
+        "func": "// =====================================================================\n//  FIRE PUMP SIMULATOR  -  realistic slow-moving sensor values\n//  Runs every 30 s. Values HOLD near a set-point for 3-8 minutes with tiny\n//  noise, then drift slowly to a new set-point (like a real transmitter).\n//  Rare \"events\" (low inlet pressure, low battery) let you test alerts.\n// =====================================================================\nconst TICK_SEC         = 30;     // must match the inject interval\nconst SHIFT_START_HOUR = 8;      // counters reset at 08:00\nconst TZ_OFFSET_MIN    = 330;    // IST = UTC+5:30 (no DST in India)\n\nconst WATER_CAP  = 480;          // KL  - tank full (sensor range 0-500, above 480 = overflow)\nconst WATER_MAX  = 500;\nconst DIESEL_CAP = 180;          // L   - tank full (sensor range 0-200, above 180 = overflow)\nconst DIESEL_MAX = 200;\n\nconst now   = new Date();\nconst rnd   = (a, b) => a + Math.random() * (b - a);\nconst clamp = (v, a, b) => Math.min(b, Math.max(a, v));\nconst r2    = v => Math.round(v * 100) / 100;\nconst ticks = minutes => Math.max(1, Math.round(minutes * 60 / TICK_SEC));\n\nfunction shiftDate(d) {\n    const ist = new Date(d.getTime() + TZ_OFFSET_MIN * 60000);\n    if (ist.getUTCHours() < SHIFT_START_HOUR) ist.setUTCDate(ist.getUTCDate() - 1);\n    return ist.toISOString().slice(0, 10);\n}\n\n// ---- pump timing (minutes) : ON duration range, OFF duration range ----\nconst PUMPS = {\n    main_pump1:   { on: [5, 20], off: [120, 360] },  // electric main  - rare\n    main_pump2:   { on: [5, 15], off: [240, 600] },  // diesel main    - very rare\n    jockey_pump3: { on: [1, 4],  off: [15, 45]   },  // duty jockey    - frequent short runs\n    jockey_pump4: { on: [1, 3],  off: [60, 180]  }   // standby jockey\n};\n\n// ---- sensor behaviour ----\nconst SENSORS = {\n    inlet:   { min: 0, max: 10, base: 6.0,  spread: 0.6,  maxStep: 0.15, noise: 0.02, hold: [3, 8] },\n    outlet:  { min: 0, max: 10, base: 6.3,  spread: 0.5,  maxStep: 0.25, noise: 0.02, hold: [3, 8] },\n    battery: { min: 0, max: 13, base: 12.65, spread: 0.25, maxStep: 0.04, noise: 0.01, hold: [4, 10] }\n};\n\nfunction newState() {\n    const s = {\n        sensors: {},\n        water:  { v: rnd(420, 470), refill: false, top: 475 },\n        diesel: { v: rnd(145, 175), refill: false, top: 176 },\n        pumps:  {},\n        daily:  { shift: shiftDate(now) },\n        events: { inletLow: 0, batteryLow: 0, batteryCrit: 0 },\n        lastTs: now.getTime()\n    };\n    for (const k in SENSORS) s.sensors[k] = { v: SENSORS[k].base, target: SENSORS[k].base, hold: 0 };\n    for (const p in PUMPS) {\n        s.pumps[p] = { s: 0, left: ticks(rnd(1, PUMPS[p].off[0])) };\n        s.daily[p] = { count: 0, time: 0 };\n    }\n    return s;\n}\n\nlet st = flow.get('sim');\nif (!st || !st.pumps) st = newState();\n\n// ---------------------------------------------------------------- pumps\nconst prev = {};\nfor (const p in PUMPS) {\n    const ps = st.pumps[p];\n    prev[p] = ps.s;\n    ps.left--;\n    if (ps.left <= 0) {\n        ps.s = ps.s ? 0 : 1;\n        const r = ps.s ? PUMPS[p].on : PUMPS[p].off;\n        ps.left = ticks(rnd(r[0], r[1]));\n    }\n}\nconst P = p => st.pumps[p].s;\nconst mainOn   = P('main_pump1') || P('main_pump2');\nconst jockeyOn = P('jockey_pump3') || P('jockey_pump4');\n\n// ---------------------------------------------------------------- events\nif (st.events.inletLow > 0) st.events.inletLow--;\nelse if (Math.random() < 0.004) st.events.inletLow = ticks(rnd(5, 12));      // ~ every 2 h\n\nif (st.events.batteryLow > 0) st.events.batteryLow--;\nelse if (Math.random() < 0.003) st.events.batteryLow = ticks(rnd(15, 40));   // ~ every 3 h  -> ~11 V (LOW)\nif (!st.events.batteryCrit) st.events.batteryCrit = 0;\nif (st.events.batteryCrit > 0) st.events.batteryCrit--;\nelse if (Math.random() < 0.0008) st.events.batteryCrit = ticks(rnd(10, 25)); // ~ every 10 h -> ~9.6 V (CRITICAL)\n\n// ---------------------------------------------------------------- sensors\nfunction step(name, base, spread) {\n    const cfg = SENSORS[name], s = st.sensors[name];\n    if (s.hold <= 0 || Math.abs(s.target - base) > spread * 2) {\n        s.target = clamp(base + rnd(-spread, spread), cfg.min, cfg.max);\n        s.hold = ticks(rnd(cfg.hold[0], cfg.hold[1]));\n    }\n    s.hold--;\n    const d = s.target - s.v;\n    s.v = clamp(s.v + clamp(d * 0.3, -cfg.maxStep, cfg.maxStep) + rnd(-cfg.noise, cfg.noise), cfg.min, cfg.max);\n    return s.v;\n}\n\nconst inlet   = step('inlet',   st.events.inletLow ? 2.4 : 6.0, st.events.inletLow ? 0.4 : 0.6);\nconst outlet  = step('outlet',  6.3 + (mainOn ? 2.0 : 0) + (jockeyOn ? 0.4 : 0), 0.5);\nconst battery = step('battery', st.events.batteryCrit ? 9.6 : st.events.batteryLow ? 11.0 : 12.65,\n                     st.events.batteryCrit ? 0.3 : st.events.batteryLow ? 0.3 : 0.25);\n\n// ---------------------------------------------------------------- tanks (slow & steady)\nconst W = st.water;\nlet wUse = rnd(0.005, 0.03);                                   // small leakage / domestic draw\nif (P('main_pump1')) wUse += rnd(0.8, 1.5);\nif (P('main_pump2')) wUse += rnd(0.8, 1.5);\nif (P('jockey_pump3') || P('jockey_pump4')) wUse += rnd(0.01, 0.03);\n// refill starts below 380 KL (79 %), stops at a random top; ~1 in 4 refills over-fills past 480 (OVERFLOW)\nif (!W.refill && W.v < 380) { W.refill = true; W.top = Math.random() < 0.25 ? rnd(483, 495) : rnd(468, 478); }\nif (W.refill && W.v >= (W.top || 475)) W.refill = false;\nif (!W.refill && W.v > WATER_CAP) wUse += rnd(0.05, 0.12);   // overflow drains back slowly\nW.v = clamp(W.v - wUse + (W.refill ? rnd(0.8, 1.2) : 0), 0, WATER_MAX);\n\nconst D = st.diesel;\nlet dUse = P('main_pump2') ? rnd(0.3, 0.5) : 0;                 // diesel only burns when diesel pump runs\n// refill starts below 128 L (71 %), ~1 in 4 refills over-fills past 180 (OVERFLOW)\nif (!D.refill && D.v < 128) { D.refill = true; D.top = Math.random() < 0.25 ? rnd(182, 190) : rnd(172, 178); }\nif (D.refill && D.v >= (D.top || 176)) D.refill = false;\nif (!D.refill && D.v > DIESEL_CAP) dUse += rnd(0.01, 0.03);\nD.v = clamp(D.v - dUse + (D.refill ? 2 : 0), 0, DIESEL_MAX);\n\n// ---------------------------------------------------------------- shift counters (08:00 -> 08:00)\nconst dtMin = clamp((now.getTime() - st.lastTs) / 60000, 0, 2 * TICK_SEC / 60);\nconst sd = shiftDate(now);\nif (sd !== st.daily.shift) {                                    // new shift -> reset\n    st.daily.shift = sd;\n    for (const p in PUMPS) st.daily[p] = { count: prev[p] ? 1 : 0, time: 0 };\n}\nfor (const p in PUMPS) {\n    const c = st.daily[p];\n    if (prev[p] === 1) c.time += dtMin;                         // was ON during last interval\n    if (prev[p] === 0 && P(p) === 1) c.count += 1;              // OFF -> ON\n}\nst.lastTs = now.getTime();\nflow.set('sim', st);\n\n// ---------------------------------------------------------------- output\nconst row = {\n    ts: now.toISOString(),\n    inlet_pressure:  r2(inlet),\n    outlet_pressure: r2(outlet),\n    battery_voltage: r2(battery),\n    water_tank_level:  r2(W.v),\n    diesel_tank_level: r2(D.v)\n};\nfor (const p in PUMPS) {\n    row[p + '_status']      = P(p);\n    row[p + '_on_count']    = st.daily[p].count;\n    row[p + '_on_time_min'] = r2(st.daily[p].time);\n}\nrow.shift_date = sd;\n\nconst cols = Object.keys(row);\nmsg.payload = row;\nmsg.query  = 'INSERT INTO fire_pump_data (' + cols.join(', ') + ') VALUES (' +\n             cols.map((c, i) => '$' + (i + 1)).join(', ') + ')';\nmsg.params = cols.map(c => row[c]);\n\nnode.status({\n    fill: battery < 11.5 || inlet < 3 ? 'red' : 'green', shape: 'dot',\n    text: `In ${row.inlet_pressure} | Out ${row.outlet_pressure} bar | ${row.battery_voltage} V | W ${row.water_tank_level} KL | D ${row.diesel_tank_level} L`\n});\nreturn msg;\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 390,
+        "y": 180,
+        "wires": [
+            [
+                "26b2755491945cb4",
+                "8d1ea85b0ac3e839"
+            ]
+        ]
+    },
+    {
+        "id": "26b2755491945cb4",
+        "type": "postgresql",
+        "z": "bbd131240e8d23a8",
+        "name": "INSERT fire_pump_data",
+        "query": "",
+        "postgreSQLConfig": "fp_cfg",
+        "split": false,
+        "rowsPerMsg": 1,
+        "outputs": 1,
+        "x": 650,
+        "y": 160,
+        "wires": [
+            [
+                "0a2d4821fced0b6e"
+            ]
+        ]
+    },
+    {
+        "id": "8d1ea85b0ac3e839",
+        "type": "debug",
+        "z": "bbd131240e8d23a8",
+        "name": "Generated values",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 650,
+        "y": 220,
+        "wires": []
+    },
+    {
+        "id": "0a2d4821fced0b6e",
+        "type": "debug",
+        "z": "bbd131240e8d23a8",
+        "name": "DB result",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": true,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 860,
+        "y": 160,
+        "wires": []
+    },
+    {
+        "id": "bbe1c56f30868757",
+        "type": "catch",
+        "z": "bbd131240e8d23a8",
+        "name": "DB errors",
+        "scope": [
+            "26b2755491945cb4",
+            "bbe1ed335a43836a"
+        ],
+        "uncaught": false,
+        "x": 160,
+        "y": 280,
+        "wires": [
+            [
+                "4a2eddd831cfa113"
+            ]
+        ]
+    },
+    {
+        "id": "4a2eddd831cfa113",
+        "type": "debug",
+        "z": "bbd131240e8d23a8",
+        "name": "Error",
+        "active": true,
+        "tosidebar": true,
+        "console": true,
+        "tostatus": false,
+        "complete": "error",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 390,
+        "y": 280,
+        "wires": []
+    },
+    {
+        "id": "708bfaf519774e3f",
+        "type": "inject",
+        "z": "bbd131240e8d23a8",
+        "name": "Reset simulator",
+        "props": [],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": "0.1",
+        "topic": "",
+        "x": 170,
+        "y": 340,
+        "wires": [
+            [
+                "f298a22f25d2a083"
+            ]
+        ]
+    },
+    {
+        "id": "f298a22f25d2a083",
+        "type": "function",
+        "z": "bbd131240e8d23a8",
+        "name": "Clear state",
+        "func": "flow.set('sim', null);\nnode.status({fill:'grey',shape:'dot',text:'Reset at '+new Date().toLocaleTimeString()});\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 390,
+        "y": 340,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "fp_cfg",
+        "type": "postgreSQLConfig",
+        "name": "fire_pump_db",
+        "host": "PG_HOST",
+        "hostFieldType": "env",
+        "port": "PG_PORT",
+        "portFieldType": "env",
+        "database": "PG_DATABASE",
+        "databaseFieldType": "env",
+        "ssl": "false",
+        "sslFieldType": "bool",
+        "applicationName": "node-red-fire-pump",
+        "applicationNameType": "str",
+        "max": "10",
+        "maxFieldType": "num",
+        "idle": "1000",
+        "idleFieldType": "num",
+        "connectionTimeout": "10000",
+        "connectionTimeoutFieldType": "num",
+        "user": "PG_USER",
+        "userFieldType": "env",
+        "password": "PG_PASSWORD",
+        "passwordFieldType": "env"
+    },
+    {
+        "id": "d81049156fed210c",
+        "type": "global-config",
+        "env": [],
+        "modules": {
+            "node-red-contrib-postgresql": "0.15.4"
+        }
+    }
+]
