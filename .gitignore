@@ -10,6 +10,10 @@ flows_cred.json
 .sessions.json
 node_modules/
 
+# local Node-RED start script with your passwords, and its data folder
+node-red/start-local.bat
+node-red/local-data/
+
 # OS / editor
 .DS_Store
 Thumbs.db

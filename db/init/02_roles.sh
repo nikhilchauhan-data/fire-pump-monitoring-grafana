@@ -3,8 +3,7 @@
 #   nodered_writer : used by Node-RED, may only SELECT and INSERT
 #   grafana_reader : used by Grafana, read-only
 #
-# Docker:  runs automatically after 01_schema.sql (POSTGRES_* variables are set by the image).
-# Manual:  NODERED_WRITER_PASSWORD=... GRAFANA_READER_PASSWORD=... \
+# Usage:   NODERED_WRITER_PASSWORD=... GRAFANA_READER_PASSWORD=... \
 #          POSTGRES_USER=postgres POSTGRES_DB=fire_pump_db bash db/init/02_roles.sh
 set -euo pipefail
 

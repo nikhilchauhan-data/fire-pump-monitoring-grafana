@@ -30,85 +30,81 @@ flowchart LR
 ```
 
 ## Tech Stack
-Grafana | SQL (PostgreSQL) | Node-RED | HTML/CSS/JS (custom Grafana panels) | SMTP e-mail | Docker Compose
+Grafana | SQL (PostgreSQL) | Node-RED | HTML/CSS/JS (custom Grafana panels) | SMTP e-mail
 
 ## Repository layout
 
 ```
-db/init/            01_schema.sql (table, indexes, view)   02_roles.sh (read-only and write users)
+db/init/            01_schema.sql (table, indexes, view)   02_roles.sh (read-only and write users, optional)
 node-red/flows/     simulator.json, alerts-and-reports.json   (import these into Node-RED)
-node-red/           flows.json (merged copy used by Docker), Dockerfile, settings.js, package.json
+node-red/           flows.json (both flows merged), settings.js, package.json, start-local.example.bat
 grafana/dashboards/ fire-pump-monitoring.json (live)   fire-pump-report.json (report viewer)
-grafana/provisioning/  datasource + dashboard auto-setup
+grafana/provisioning/datasources/  postgres.yml (data source with the UID the dashboards use)
 scripts/            load_sample_data.sh, merge_flows.py, check_repo.py
 docs/               screenshots and sample reports
-docker-compose.yml  one-command setup        .env.example  all settings
 ```
 
-## Quick start (Docker)
+## Setup (local install, Windows)
 
-```bash
-git clone https://github.com/nikhilchauhan-data/fire-pump-monitoring-grafana.git
-cd fire-pump-monitoring-grafana
-cp .env.example .env          # open .env and change every "change_me" value
-docker compose up -d --build
+You need **PostgreSQL**, **Node.js (LTS)** and **Grafana 12.x** installed on your computer.
+
+**1. Database**
 ```
-
-| Service | Address | Login |
-|---|---|---|
-| Grafana (dashboards in the folder **Fire Pump**) | http://localhost:3000 | `admin` / `GRAFANA_ADMIN_PASSWORD` from `.env` |
-| Node-RED editor | http://localhost:1880 | none (only reachable from your own computer) |
-| Mail preview page | http://localhost:1880/firepump/preview | none |
-
-1. The **Demo data simulator** tab in Node-RED starts writing a reading every 30 seconds.
-   After a minute or two the Grafana dashboard fills with data.
-2. By default `SEND_MAIL=false`: alert and report e-mails are only shown on the preview page, nothing is sent.
-3. To send real e-mails: set `SMTP_HOST` and `MAIL_TO` (and `SEND_MAIL=true`) in `.env`, run `docker compose up -d`,
-   then open the **Alerts and daily report** tab in Node-RED, double-click the **Send mail** node and enter the SMTP user id and password
-   (port 587 = secure OFF / STARTTLS, port 465 = secure ON). Deploy.
-4. Press the **TEST 1 ... TEST 7** buttons in the same tab to check the mails and the report.
-
-Want data right now? Load the demo CSV (11 Dec 2026, then choose that date in the Grafana time picker):
-
-```bash
-docker compose exec -e PGUSER=postgres -e PGDATABASE=fire_pump_db postgres \
-    bash /scripts/load_sample_data.sh /samples/SAMPLE_DAILY_EMAIL_READINGS.csv
+createdb -U postgres fire_pump_db
+psql -U postgres -d fire_pump_db -f db/init/01_schema.sql
 ```
+Optional: `bash db/init/02_roles.sh` (Git Bash) creates a write-only user for Node-RED and a read-only user for Grafana.
+Set `NODERED_WRITER_PASSWORD` and `GRAFANA_READER_PASSWORD` first. Or simply use your own database user in the next steps.
 
-Stop with `docker compose down` (add `-v` to also delete all stored data).
+**2. Node-RED** - install it once: `npm install -g --unsafe-perm node-red`. Then:
+```
+copy node-red\start-local.example.bat node-red\start-local.bat
+```
+Open `node-red\start-local.bat` in Notepad and enter your database and mail values (see *Configuration* below).
+This file is ignored by git, so your passwords stay on your computer. Double-click it and open http://localhost:1880.
+The first start installs the needed nodes and loads both flows. The **Demo data simulator** tab then writes a reading
+every 30 seconds.
 
-## Manual installation (without Docker)
+Prefer to import the flows by hand? Menu > Import, first `node-red/flows/simulator.json`, then
+`node-red/flows/alerts-and-reports.json`. In that case set the variables from `start-local.bat` before you start Node-RED,
+and set `functionExternalModules: true` in your own `settings.js` (needed for the PDF).
 
-1. **Database** - create it and run the scripts:
-   ```bash
-   createdb -U postgres fire_pump_db
-   psql -U postgres -d fire_pump_db -f db/init/01_schema.sql
-   NODERED_WRITER_PASSWORD=... GRAFANA_READER_PASSWORD=... bash db/init/02_roles.sh
-   ```
-2. **Node-RED** - install `node-red-contrib-postgresql`, `node-red-node-email` and `pdfkit`
-   (see `node-red/package.json`), set `functionExternalModules: true` in `settings.js`,
-   and start Node-RED with the environment variables from `.env.example`
-   (`PG_HOST`, `PG_PORT`, `PG_DATABASE`, `PG_USER`, `PG_PASSWORD`, `MAIL_TO`, `SMTP_HOST`, ...).
-   Import `node-red/flows/simulator.json` and then `node-red/flows/alerts-and-reports.json`
-   (Menu > Import). If Node-RED asks about the existing database config node, choose **replace**.
-   Set the server time zone to your site's zone - the daily report runs at 08:05 server time.
-3. **Grafana** (12.x) - install the plugin `gapit-htmlgraphics-panel`, add a PostgreSQL data source
-   with the **UID `fire-pump-postgres`** (user `grafana_reader`), then import both files from `grafana/dashboards/`.
+**3. Grafana** (open cmd as Administrator)
+- Install the plugin from Grafana's `bin` folder: `grafana.exe cli plugins install gapit-htmlgraphics-panel`, then restart Grafana.
+- Copy `grafana/provisioning/datasources/postgres.yml` to `<Grafana folder>\conf\provisioning\datasources\`.
+  Change `url` to your PostgreSQL (for example `localhost:5433`), enter your database password in place of
+  `$GRAFANA_READER_PASSWORD`, and restart Grafana. The data source must keep the UID `fire-pump-postgres`.
+- Import both files from `grafana/dashboards/` (Dashboards > New > Import > Upload JSON file).
+
+**4. Check it**
+- After a minute or two the live dashboard fills with data.
+- E-mails are only shown on the preview page http://localhost:1880/firepump/preview while `SEND_MAIL=false`.
+  To send real mails set `SEND_MAIL=true` and `SMTP_HOST`/`MAIL_TO`, then open the **Alerts and daily report** tab in
+  Node-RED, double-click the **Send mail** node, enter the SMTP user id and password (port 587 = secure OFF / STARTTLS,
+  port 465 = secure ON) and Deploy.
+- Press the **TEST 1 ... TEST 7** buttons in that tab to check the mails and the report.
+
+Want data right now? Load the demo CSV (11 Dec 2026, then choose that date in the Grafana time picker). In Git Bash:
+```
+PGHOST=localhost PGPORT=5433 PGUSER=postgres PGDATABASE=fire_pump_db PGPASSWORD=yourpassword \
+  bash scripts/load_sample_data.sh docs/samples/SAMPLE_DAILY_EMAIL_READINGS.csv
+```
 
 ## Configuration
 
-| Variable | Used by | Meaning |
-|---|---|---|
-| `POSTGRES_PASSWORD`, `NODERED_WRITER_PASSWORD`, `GRAFANA_READER_PASSWORD` | database | passwords of the admin, write and read-only users |
-| `GRAFANA_ADMIN_PASSWORD` | Grafana | login of the `admin` user |
-| `NODE_RED_CREDENTIAL_SECRET` | Node-RED | key that encrypts the saved SMTP user and password |
-| `SITE_NAME`, `CLIENT_NAME`, `COMPANY_NAME` | e-mails, reports | names printed in the subject, body and signature (text only - the project contains no logos) |
-| `MAIL_TO` | Node-RED | recipients, comma separated |
-| `SEND_MAIL` | Node-RED | `false` = preview only, `true` = send |
-| `SMTP_HOST` | Node-RED | SMTP server (user id and password are entered in the node) |
-| `REMIND_MIN` | Node-RED | repeat a still-active alert every N minutes (0 = never) |
-| `CONFIRM_SAMPLES` | Node-RED | readings a value must stay abnormal before a mail is sent (2 = about 60 s) |
-| `STALE_SEC` | Node-RED | "no data" alert e-mail after this many seconds without a reading (the dashboard has its own `staleAfterSec` in the panel's *Code data*) |
+Node-RED reads these settings from environment variables. `node-red\start-local.bat` sets them for you.
+
+| Variable | Meaning |
+|---|---|
+| `PG_HOST`, `PG_PORT`, `PG_DATABASE`, `PG_USER`, `PG_PASSWORD` | database connection |
+| `NODE_RED_CREDENTIAL_SECRET` | key that encrypts the saved SMTP user and password |
+| `SITE_NAME`, `CLIENT_NAME`, `COMPANY_NAME` | names printed in the subject, body and signature (text only - the project contains no logos) |
+| `MAIL_TO` | recipients, comma separated |
+| `SEND_MAIL` | `false` = preview only, `true` = send |
+| `SMTP_HOST` | SMTP server (user id and password are entered in the Node-RED *Send mail* node) |
+| `REMIND_MIN` | repeat a still-active alert every N minutes (0 = never) |
+| `CONFIRM_SAMPLES` | readings a value must stay abnormal before a mail is sent (2 = about 60 s) |
+| `STALE_SEC` | "no data" alert e-mail after this many seconds without a reading (the dashboard has its own `staleAfterSec` in the panel's *Code data*) |
 
 Alert limits are edited in the **Limits (edit here)** node of the alert flow and in the *Code data* JSON of the
 Grafana panels. Keep them equal.
@@ -211,18 +207,19 @@ The sample covers only about two hours of data, so it shows a low "data coverage
 
 ## Security notes
 - No passwords are stored in this repository. Database settings come from environment variables; the SMTP user id and
-  password are saved encrypted by Node-RED in `flows_cred.json`, which is git-ignored.
-- Node-RED writes with a user that can only `SELECT` and `INSERT`; Grafana uses a read-only user.
-- Ports are published on `127.0.0.1` only. Before exposing Node-RED or Grafana on a network, enable
-  [Node-RED `adminAuth`](https://nodered.org/docs/user-guide/runtime/securing-node-red) and put both behind HTTPS.
-- Never commit `.env` or `flows_cred.json`. CI runs `scripts/check_repo.py`, which fails if a flow contains a password or an e-mail address.
+  password are saved encrypted by Node-RED in `flows_cred.json`. Both `start-local.bat` and `flows_cred.json` are git-ignored.
+- Node-RED can write with a user that only has `SELECT` and `INSERT` (`db/init/02_roles.sh`); Grafana can use a read-only user.
+- The Node-RED editor has no login by default. Run it only on your own computer, or enable
+  [Node-RED `adminAuth`](https://nodered.org/docs/user-guide/runtime/securing-node-red) before exposing it on a network.
+- CI runs `scripts/check_repo.py`, which fails if a flow contains a password or an e-mail address.
 
 ## Troubleshooting
-- **Dashboard empty** - check the time range (top right) and that the simulator tab in Node-RED is deployed (`docker compose logs nodered`).
-- **"Panel plugin not found"** - the plugin `gapit-htmlgraphics-panel` is not installed (Docker installs it on first start; it needs internet once).
+- **Dashboard empty** - check the time range (top right) and that the simulator tab in Node-RED is deployed.
+- **"Panel plugin not found"** - install the plugin `gapit-htmlgraphics-panel` and restart Grafana.
+- **"Data source not found"** - the Grafana data source must have the UID `fire-pump-postgres` (see setup step 3).
 - **Report viewer empty** - choose the dates in the time picker; the report shows the 08:00 to 08:00 days of those dates.
 - **No e-mail** - is `SEND_MAIL=true`? Are the user id and password entered in the **Send mail** node? See the debug sidebar in Node-RED, and the preview page for the mail text.
-- **Daily report at the wrong hour** - it runs at 08:05 of the Node-RED server's time zone (`TZ` in `docker-compose.yml`).
+- **Daily report at the wrong hour** - it runs at 08:05 in the time zone of the computer that runs Node-RED.
 - **PDF not created** - `functionExternalModules` must be `true` in `settings.js` and the `pdfkit` module installed.
 
 ## Note

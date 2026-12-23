@@ -1,8 +1,7 @@
 -- =====================================================================
 --  FIRE PUMP MONITORING - PostgreSQL schema
 --
---  Docker:  runs automatically on first start (docker-entrypoint-initdb.d).
---  Manual:  create the database first, then run this file against it:
+--  Create the database first, then run this file against it:
 --             createdb -U postgres fire_pump_db
 --             psql -U postgres -d fire_pump_db -f db/init/01_schema.sql
 -- =====================================================================

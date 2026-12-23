@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build node-red/flows.json (used by Docker) from the importable files in node-red/flows/.
+"""Build node-red/flows.json (both flows in one file) from the importable files in node-red/flows/.
 
 Run after editing any file in node-red/flows/:
     python3 scripts/merge_flows.py          # rewrite node-red/flows.json

@@ -3,9 +3,7 @@
 # Handy to try the dashboards and report viewer without waiting for the simulator.
 # Select 11 Dec 2026 in the Grafana time picker to see the data.
 #
-# Docker:  docker compose exec -e PGUSER=postgres -e PGDATABASE=fire_pump_db postgres \
-#              bash /scripts/load_sample_data.sh /samples/SAMPLE_DAILY_EMAIL_READINGS.csv
-# Local:   PGHOST=localhost PGPORT=5433 PGUSER=postgres PGDATABASE=fire_pump_db \
+# Usage:   PGHOST=localhost PGPORT=5433 PGUSER=postgres PGDATABASE=fire_pump_db \
 #              bash scripts/load_sample_data.sh docs/samples/SAMPLE_DAILY_EMAIL_READINGS.csv
 set -euo pipefail
 
